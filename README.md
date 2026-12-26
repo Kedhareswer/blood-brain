@@ -69,7 +69,7 @@ fn Net.tolls(g: Net) -> Vec<f64> {
 
 ## Is it actually faster?
 
-Yes. Usually about twice as fast as my JavaScript, with the same answer to all 750 test questions.
+Yes. In my browser it runs 1.7 to 2 times as fast as my JavaScript, with the same answer to all 750 test questions.
 
 <img src="media/race.gif" alt="Both engines answer the same 750 questions side by side. Blood finishes with the shorter bar." width="100%">
 
@@ -77,7 +77,7 @@ It took me three tries to get an honest number:
 
 1. **"9× faster!"** It wasn't. My JavaScript had one check in the wrong place. I fixed the JavaScript.
 2. **"1.5× faster."** Also wrong, this time in the other direction. I'd built Blood for the smallest file, and it rebuilt its text patterns on every question.
-3. **About 2×.** Both sides fixed. I've seen anything from 1.75× to 2.6× on my PC, depending on what else is running.
+3. **1.7× to 2×.** Both sides fixed. Most runs in my browser land near 1.7×. The best was 2.25×.
 
 The catch is size: the Blood engine is a 275 KB download and the JavaScript one is 18 KB. Don't take my word for any of this. The race runs [on the page](https://kedhar-brain.pages.dev/#race), on your machine.
 
