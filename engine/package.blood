@@ -1,0 +1,7 @@
+Package {
+    name: "brain"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "graph", source: .Blood, caps: [] }]
+    ffi: Ffi { symbols: ["bb_*"] }
+}

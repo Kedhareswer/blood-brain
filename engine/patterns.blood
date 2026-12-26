@@ -1,0 +1,104 @@
+/// Every pattern in the question rules. Written by tools/patterns.mjs. Don't edit by hand.
+namespace brain
+
+pub fn all_rules() -> Map<str, Pattern> {
+    let out: Map<str, Pattern> = Map.new()
+    for src in [
+        r#"^(phone|number|mobile)$|\b(phone (number|no)|(your|his|kedhar) (phone|mobile|number|cell)|mobile number|contact number|(get|getting|being|are you) paid|whatsapp|salary|ctc|earn|earnings|how much do you make|income|net worth|home address|street|passport|aadhaar|pan card|passwords?|bank|religion|caste|father|mother|parents?|brother|sister|siblings?|family|girlfriend|boyfriend|wife|husband|married|dating|relationship|employee (id|code|number)|birthday|date of birth|born|politics|political)\b"#
+        r#"\b(can|could|will|would) you (build|make|create|design|write)\b|\b(what|which) (time|day|date|phone|laptop|car)\b|\b(have|has|did) (you|he) (written|write|wrote|publish\w*)\b"#
+        r#"\b(job|role|work|worked|intern\w*|do|did|doing)\b.*\b(before|prior to)\b.*\b(current|present|this|full[- ]?time|diligencevault)\b"#
+        r#"\b(what|how)\b.*\b(work|job|role|do)\b.*\b(involve|day[- ]to[- ]day|typical day|daily)\b|\bday[- ]to[- ]day\b"#
+        r#"\bwhen did (you|he|kedhar) (become|start|join)\b.*\b(there|developer|company|current|job|work)\b"#
+        r#"^(so |and |ok )?who(?: is|'s) (kedhar|this guy|he)\b(?!.*\b(work|hire|boss|friend)\w*)"#
+        r#"\b(hire|engage|contract)\b.*\b(open|available|interested|up for)\b|\b(open|available)\b.*\b(contract|freelance|part[- ]time)\b"#
+        r#"\blanguages? (can|do) (you|he) (write|code|program)\b"#
+        r#"\blanguages? (can|do) (you|he) (chat|talk|converse|speak)\b"#
+        r#"\b(you|he|kedhar) (come |originally |come originally )?from( originally)?\??$"#
+        r#"\bideas?\b.*\b(haven't|havent|not|never|yet)\b.*\b(built|build|started|made|begun)\b"#
+        "[0-9.+#]"
+        r#"\b(touched|tried|written|write|wrote|publish\w*|sell|sold|won|own)\b"#
+        r#"^(what|where|how|why|which|who|do|are|have|can)\b"#
+        r#"\b(intern|interned|internship|employed|hired|job|career|salary|you from|talking to|human)\b"#
+        r#"\b(project|app|tool|system)\b"#
+        r#"\bwrite me\b"#
+        r#"\b(you|your)\b"#
+        r#"\b(build|built|building|made|make|making|created?|developed?|worked|anything|something|tools?|apps?|projects?|thing|software|sites?|websites?|one|code|bot|demo|platform|system|model|assistant|tuned?|trained?|use|used|with)\b|\bhave you\b|\byour \w+ \w+"#
+        r#"\b(your|am i|from scratch)\b"#
+        r#"\b(projects?|apps?|tools?|sites?|websites?|games?|thing|one|bot|something|anything|software)\b"#
+        r#"\b(projects?|apps?|tools?|sites?|websites?|games?|thing|one|bot|platform|system|the)\b"#
+        r#"\b(which|what|how)\b"#
+        r#"\b(not (yet )?(built|finished|started|done|complete)|unfinished|pending|planned|upcoming)\b"#
+        r#"\b(latest|newest|recent|recently|last)\b"#
+        r#"\b(first|oldest|earliest)\b"#
+        r#"\b(online|deployed)\b"#
+        r#"\b(projects?|apps?)\b|\bwhat (have|did|do|has) .*\b(built|build|made|make|created)\b"#
+        r#"\b(workshops?|hackathons?|contests?|webinars?|fests?|simulations?|volunteer\w*)\b"#
+        "workshop|webinar|contest|hackathon"
+        "volunteer|community"
+        "online"
+        "job simulation"
+        r#"\b20\d\d\b"#
+        r#"\b(work|career|experience|worked|employment|jobs?|companies|roles?)\b"#
+        r#"\b(most|main|top)\b.*\b(used|use|common)\b|\buse(d)? (the )?most\b"#
+        "^(Web development|Artificial Intelligence|Git|GitHub|version control|Data science|AI agents|Generative AI|Large Language Models)$"
+        r#"\b(advanced|strongest|expert)\b"#
+        r#"\b(connect\w*|path|linked|relat\w*|link between|common|between)\b"#
+        r#"^((so|and|hey|hi|hello|ok|please|can you tell me|could you tell me|i want to know|tell me) )+"#
+        r#"( (please|kedhar|bro|man))+$"#
+        r#"\b(you|your|kedhar|he|his|projects)\b"#
+        r#"\b(tech|technology|public)\b"#
+        r#"\bfreelanc\w*"#
+        r#"\b(done|did|before|past|previous|ever|any)\b"#
+        r#"\b(open|available|take|offer)\b"#
+        r#"\b(describe|supposed|explain|project|app|use|used|using|know|language|skill|experience|with|in|about|what is|built|made|good|learn|learned|learnt)\b"#
+        r#"\b(it|its|that|this|that one|this one)\b"#
+        r#"\b(you|your|projects|kedhar)\b"#
+        r#"\b(it|its)\b"#
+        r#"\b(there|one)\b"#
+        r#"^how do you\b"#
+        r#"\b(projects|apps)\b|\b(are|do) you (good|like|enjoy|love|into)\b"#
+        r#"\byou\b"#
+        r#"\b(project|app|the|tool)\b"#
+        r#"\b(?:do you know|have you (?:ever )?(?:used|tried|worked with|built with)|(?:experience|experienced|familiar|worked|comfortable) (?:with|in)|good (?:at|with|in)|can you (?:use|write|code in))\b(?: how to use)? "#
+        r#"\b(ideas?|problems?|concept|explore|about|what is)\b"#
+        r#"\bideas?\b"#
+        r#"\b(projects?|apps?|built|build|made|websites?)\b"#
+        r#"\b(work|worked|working|job|employed|intern\w*|hired|join|joined)\b"#
+        r#"^(roles?|responsib\w*|intern\w*|position|title|time|current|day|join\w*)$"#
+        r#"\b(ever|used?|know|tests?|do you|have you|any project)\b"#
+        r#"\bor\b"#
+        r#"^(web development|full-stack development|human-ai interaction|data science|data analysis|artificial intelligence|ai and ml|machine learning|game development|mobile app development|medical ai|task management|project management|generative ai|full-stack delivery)$"#
+        r#"\b(link|links|url|live|demo|try|repo|repository|code|github|source|visit|open)\b"#
+        r#"\b(stack|tech|technology|technologies|tools?|frameworks?|librar(y|ies)|languages?|written|built (with|on|in|using)|made (with|of|in)|build with|powered|databases?)\b|\bwhat (does|did|do) .*\buses?\b"#
+        r#"\b(when|date|year|long)\b"#
+        r#"\b(finished|finish|status|completed?|done|deployed|ready|progress|pending|launch|launched|abandoned|still|sale|released?|wrapped|how far|far along|available|made yet|get made)\b"#
+        r#"\bwhat (is|does it) (in|inside|include|contain)\b|\b(features?|functions?|functionality|capable|capabilities)\b|\bwhat can\b|\bcan it\b"#
+        r#"\bwhat (made|led|pushed) (you|him|kedhar)\b|\b(why|story|reason|inspired|inspiration|motivation|motivated|come up)\b"#
+        r#"\b(learn|learned|learnt|lessons?|taught|takeaways?)\b"#
+        r#"\b(study|studied|job simulation|simulation|courses?|certificat\w+|certified|trainings?|workshops?|class|classes)\b"#
+        r#"\b(how many|number of|count|total)\b"#
+        "not|pending|planned"
+        r#"^(can|does|do|is there|will)\b|\bhow many\b|\b(support|supports|offer|include|handle)\b"#
+        r#"\bwhen\b"#
+        r#"\b(use|uses|built|written|live|online|finished|done|open source|code|link)\b"#
+        r#"\b(live|online|deployed|demos?)\b"#
+        r#"\b(projects|apps|demos)\b"#
+        "^(git|github|version control)$"
+        r#"\b(which|what)\b"#
+        r#"\b(projects?|apps?|courses?|certificates?|built|build|made|what (is|are))\b"#
+        r#"\b(without|except|excluding|but not|not using|not use|dont use|do not use|does not use|doesnt use|no)\b"#
+        r#"\b(projects?|apps?|built|build|made|make|anything|something|everything|websites?|sites?|tools?|ones?)\b"#
+        r#"\b(courses?|workshops?|certificates?|events?|hackathons?|webinars?|jobs?|intern\w*)\b"#
+        r#"\b(live|online|deployed)\b"#
+        r#"\b(compare|compared|comparison|versus|vs|difference|differences|differ|different|more)\b"#
+        r#"\b(those|these|them)\b"#
+        r#"\b(how long|since when|when did)\b.*\b(there|start|join|it)\b"#
+        r#"\bhow long\b.*\b(been there|worked there|working there|current (job|role))\b"#
+        r#"\b(not|arent|isnt) (you )?(very |so |really )?(good|great|strong) (at|with|in)\b|\bbad at\b|\bnot (your )?strengths?\b|\bweakness\w*|\b(skills?|tools?|languages?|technolog\w*)\b.*\b(dont|do not|cant|cannot|not) (you |he )?(have|know|use)\b"#
+        r#"\b(project|app|website)\b"#
+        r#"\b(look|see|check|start|open|try|visit|show|read|view|explore|should)\b"#
+        r#"\b(skills?|technolog\w*|tools?|framework)\b.*\bmost\b"#
+        r#"\b(proud|like|enjoy|love|favou?rite|difficult|hard|useful)\b"#
+    ] { out.insert(src.clone(), pattern(src)) }
+    out
+}

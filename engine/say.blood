@@ -1,0 +1,341 @@
+/// Writing answers about one thing: a project, a skill, a course, a job.
+namespace brain
+
+/// One line of a list. The page lights up node "node", and "ask" is the question behind a tap.
+@derive(std.Json) pub struct Item { text: str, href: str = "", ask: str = "", node: u64 = 0 }
+@derive(std.Json) pub struct Reply {
+    step: str, text: str, list: Vec<Item> = [], links: Vec<Vec<str>> = [], next: Vec<str> = [], partial: bool = false
+    about: Option<About> = .None, matched: str = "", score: f64 = 0.0, fixed: str = "", nodes: Vec<u64> = [], path: Vec<u64> = []
+}
+
+pub fn say(step: str, text: str) -> Reply {
+    Reply {
+        step: step.clone(), text: text.clone(), list: [], links: [], next: [], partial: false, about: .None
+        matched: "", score: 0.0, fixed: "", nodes: [], path: []
+    }
+}
+pub fn line(text: str) -> Item { Item { text: text.clone(), href: "", ask: "", node: 0 } }
+pub fn lines(l: Vec<str>) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for x in l { out.push(line(x)) }
+    out
+}
+pub fn about_of(kind: str, n: str) -> Option<About> { .Some(About { kind: kind.clone(), n: n.clone() }) }
+
+pub fn first_n(l: Vec<str>, n: u64) -> Vec<str> {
+    let out: Vec<str> = []
+    for x in l { if out.len() < n { out.push(x.clone()) } }
+    out
+}
+pub fn join_and(l: Vec<str>) -> str {
+    if l.is_empty() { return "" }
+    if l.len() == 1 { return l[0].clone() }
+    "${std.text.join(first_n(l, l.len() - 1), ", ")} and ${l[l.len() - 1]}"
+}
+pub fn many(n: u64, w: str) -> str { if n == 1 { "1 $w" } else { "$n ${w}s" } }
+pub fn low(s: str) -> str {
+    if s.len() < 2 { return s.clone() }
+    let a = s.byte(0)
+    let b = s.byte(1)
+    if a >= 'A' && a <= 'Z' && ((b >= 'a' && b <= 'z') || b == ' ') { return "${std.text.lower(s[0..1])}${s[1..s.len()]}" }
+    s.clone()
+}
+pub fn high(s: str) -> str {
+    if s.is_empty() || s.byte(0) >= 128u8 { return s.clone() }
+    "${std.text.upper(s[0..1])}${s[1..s.len()]}"
+}
+
+pub const BROAD: str = r#"^(web development|full-stack development|human-ai interaction|data science|data analysis|artificial intelligence|ai and ml|machine learning|game development|mobile app development|medical ai|task management|project management|generative ai|full-stack delivery)$"#
+pub const LINK: str = r#"\b(link|links|url|live|demo|try|repo|repository|code|github|source|visit|open)\b"#
+pub const TECH: str = r#"\b(stack|tech|technology|technologies|tools?|frameworks?|librar(y|ies)|languages?|written|built (with|on|in|using)|made (with|of|in)|build with|powered|databases?)\b|\bwhat (does|did|do) .*\buses?\b"#
+pub const WHEN: str = r#"\b(when|date|year|long)\b"#
+pub const STATUS: str = r#"\b(finished|finish|status|completed?|done|deployed|ready|progress|pending|launch|launched|abandoned|still|sale|released?|wrapped|how far|far along|available|made yet|get made)\b"#
+pub const FEATURES: str = r#"\bwhat (is|does it) (in|inside|include|contain)\b|\b(features?|functions?|functionality|capable|capabilities)\b|\bwhat can\b|\bcan it\b"#
+pub const WHY: str = r#"\bwhat (made|led|pushed) (you|him|kedhar)\b|\b(why|story|reason|inspired|inspiration|motivation|motivated|come up)\b"#
+pub const LEARNED: str = r#"\b(learn|learned|learnt|lessons?|taught|takeaways?)\b"#
+pub const COURSE: str = r#"\b(study|studied|job simulation|simulation|courses?|certificat\w+|certified|trainings?|workshops?|class|classes)\b"#
+pub const COUNT: str = r#"\b(how many|number of|count|total)\b"#
+
+pub fn is_broad(name: str) -> bool { hit(BROAD, std.text.lower(name)) }
+
+/// My own builds first, then the ones with a story, then live ones, then the newest.
+priv fn Project.rank(p: Project) -> u64 {
+    let n = month_of(p.from)
+    if p.k == "own" { n += 4000000 }
+    if p.story.is_some() { n += 2000000 }
+    if !p.live.is_empty() { n += 1000000 }
+    n
+}
+pub fn Brain.by_fame(b: Brain, l: Vec<u64>) -> Vec<u64> {
+    let out = l.clone()
+    let keyed: Vec<(u64, u64)> = []
+    for i in out { keyed.push((b.data.projects[i].rank(), i)) }
+    keyed.sort_by { x, y => y.0.cmp(x.0) }
+    out = []
+    for k in keyed { out.push(k.1) }
+    out
+}
+pub fn Brain.users(b: Brain, t: str) -> Vec<u64> {
+    let l: Vec<u64> = []
+    for i in 0..b.data.projects.len() { if b.data.projects[i].t.contains(t) { l.push(i) } }
+    b.by_fame(l)
+}
+priv fn Brain.gather(b: Brain, n: str, mut seen: Set<str>) {
+    if b.under.lookup(n) is .Some(kids) {
+        for k in kids { if seen.insert(k.clone()) { b.gather(k, mut seen) } }
+    }
+}
+/// Everything filed under a broad field, however deep.
+pub fn Brain.below(b: Brain, n: str) -> Set<str> {
+    let seen: Set<str> = Set.new()
+    b.gather(n, mut seen)
+    seen
+}
+pub fn Brain.wide(b: Brain, n: str) -> Vec<u64> {
+    let under = b.below(n)
+    let l: Vec<u64> = []
+    for i in 0..b.data.projects.len() {
+        let yes = false
+        for t in b.data.projects[i].t { if t == n || under.contains(t) { yes = true } }
+        if yes { l.push(i) }
+    }
+    b.by_fame(l)
+}
+
+pub fn Project.about(p: Project) -> str {
+    if p.d.is_empty() { "${p.n} is on my project list, but I have no description recorded." } else { "${p.n}: ${low(p.d)}." }
+}
+pub fn Project.links(p: Project) -> Vec<Vec<str>> {
+    let out: Vec<Vec<str>> = []
+    if !p.live.is_empty() { out.push(["Live", p.live.clone()]) }
+    if p.code.len() > 0 { out.push(["Code", p.code[0].clone()]) }
+    out
+}
+pub fn Brain.listed(b: Brain, l: Vec<u64>, max: u64) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for i in l {
+        if out.len() >= max { break }
+        let p = b.data.projects[i]
+        let href = if !p.live.is_empty() { p.live.clone() } else if p.code.len() > 0 { p.code[0].clone() } else { "" }
+        out.push(Item { text: p.n.clone(), href, ask: "What is ${p.n}?", node: i + 1 })
+    }
+    out
+}
+pub fn tail(n: u64) -> str { if n > 8 { " Here are 8 of them." } else { "" } }
+pub fn Course.text(c: Course) -> str {
+    let out = c.n.clone()
+    if !c.o.is_empty() { out.push(", from ${c.o}") }
+    if !c.w.is_empty() { out.push(", ${c.w}") }
+    out
+}
+pub fn Brain.course_items(b: Brain, l: Vec<u64>, max: u64) -> Vec<Item> {
+    let out: Vec<Item> = []
+    let base = b.data.projects.len() + b.data.topics.len() + 1
+    for i in l { if out.len() < max { out.push(Item { text: b.data.courses[i].text(), href: "", ask: "", node: base + i }) } }
+    out
+}
+pub fn Job.text(j: Job) -> str {
+    let when = if j.z == "now" { "since ${j.a}" } else { "${j.a} to ${j.z}" }
+    "${j.n} at ${j.o} (${std.text.lower(j.k)}, $when). ${j.d}"
+}
+
+/// The words left over that nothing here explains.
+pub fn Brain.odd_ones(b: Brain, rest: Vec<str>, extra: Set<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in rest {
+        if b.x.stop.contains(w) || b.x.fill.contains(w) || b.x.talk.contains(w) { continue }
+        let s = b.x.stem(w)
+        if b.x.talk.contains(s) || extra.contains(s) { continue }
+        out.push(w.clone())
+    }
+    out
+}
+pub fn Brain.odd(b: Brain, rest: Vec<str>) -> Vec<str> { b.odd_ones(rest, Set.new()) }
+
+/// The same reply with other words.
+pub fn Reply.with(r: Reply, text: str) -> Reply {
+    let out = r.clone()
+    out.text = text.clone()
+    out
+}
+priv fn Reply.lacking(r: Reply, p: Project, what: str) -> Reply {
+    let text = "$what What I do have: ${p.about()}"
+    if !p.by.is_empty() { text.push(" ${p.by}") }
+    if hit("not|pending|planned", std.text.lower(p.s)) { text.push(" ${p.s}.") }
+    let out = r.with(text)
+    out.list = lines(p.f)
+    out.partial = true
+    out
+}
+
+priv fn started(p: Project) -> str {
+    let done = if p.done.is_empty() { "" } else { " and finished it in ${p.done}" }
+    "I started ${p.n} in ${p.from}$done."
+}
+
+pub fn Brain.project(b: Brain, i: u64, question: str, rest: Vec<str>) -> Reply {
+    let p = b.data.projects[i].clone()
+    let q = if rest.len() > 0 { std.text.join(rest, " ") } else { question.clone() }
+    let asks = b.hit(r#"^(can|does|do|is there|will)\b|\bhow many\b|\b(support|supports|offer|include|handle)\b"#, q)
+    let own_words = to_set(b.x.content(b.x.words("${p.n} ${p.d} ${std.text.join(p.f, " ")} ${std.text.join(p.t, " ")}")))
+    let odd = b.odd_ones(rest, own_words)
+
+    let next: Vec<str> = []
+    if p.t.len() > 0 { next.push("What is ${p.n} built with?") }
+    if p.story.is_some() { next.push("Why did you build ${p.n}?") }
+    if p.f.len() > 0 { next.push("What are the features of ${p.n}?") }
+    let base = say("graph", "")
+    base.links = p.links()
+    base.next = next
+    base.about = about_of("project", p.n)
+    if odd.len() > 0 {
+        let left: Vec<str> = []
+        for w in rest { if !odd.contains(w) { left.push(w.clone()) } }
+        let r = b.project(i, " ", left)
+        r.partial = true
+        r.text = "I have nothing recorded about \"${std.text.join(odd, " ")}\" for ${p.n}. What I do have: ${r.text}"
+        return r
+    }
+    let learned: Vec<str> = []
+    let why = ""
+    if p.story is .Some(s) {
+        learned = s.learned.clone()
+        why = s.why.clone()
+    }
+    if b.hit(LEARNED, q) {
+        if p.story.is_none() { return base.lacking(p, "I haven't recorded what I learned from ${p.n}.") }
+        let r = base.with("What I learned building ${p.n}:")
+        r.list = lines(learned)
+        return r
+    }
+    if b.hit(WHY, q) { return if p.story.is_some() { base.with(why) } else { base.lacking(p, "I haven't recorded why I built ${p.n}.") } }
+    let tools: Vec<str> = []
+    for t in p.t { if !is_broad(t) { tools.push(t.clone()) } }
+    if b.hit(r#"\bwhen\b"#, q) && !p.from.is_empty() { return base.with(started(p)) }
+    if asks && p.f.len() > 0 && !b.hit(r#"\b(use|uses|built|written|live|online|finished|done|open source|code|link)\b"#, q) {
+        let r = base.with("${p.about()} These are the features I've recorded:")
+        r.list = lines(p.f)
+        return r
+    }
+    if b.hit(TECH, q) {
+        if tools.is_empty() { return base.lacking(p, "I haven't recorded what ${p.n} was built with.") }
+        let extra = if tools.len() > 14 { ", and more" } else { "" }
+        return base.with("${p.n} uses ${join_and(first_n(tools, 14))}$extra.")
+    }
+    if b.hit(FEATURES, q) {
+        if p.f.is_empty() { return base.lacking(p, "I haven't recorded a feature list for ${p.n}.") }
+        let r = base.with("Main features of ${p.n}:")
+        r.list = lines(p.f)
+        return r
+    }
+    if b.hit(WHEN, q) { return if p.from.is_empty() { base.lacking(p, "I haven't recorded the dates for ${p.n}.") } else { base.with(started(p)) } }
+    if b.hit(STATUS, q) {
+        if p.s.is_empty() {
+            let live = if p.live.is_empty() { "" } else { " There is a live version you can open." }
+            return base.lacking(p, "I haven't recorded whether ${p.n} is finished.$live")
+        }
+        let done = if !p.done.is_empty() && !p.s.contains("not") { ", completed ${p.done}" } else { "" }
+        return base.with("${p.n}: ${low(p.s)}$done.")
+    }
+    if b.hit(LINK, q) {
+        if p.links().is_empty() { return base.lacking(p, "I have no public link for ${p.n}.") }
+        if p.live.is_empty() { return base.with("I have no live version recorded for ${p.n}, but the code is public.") }
+        let code = if p.code.len() > 0 { " The code is public too." } else { "" }
+        return base.with("${p.n} is online.$code")
+    }
+    let credit = match p.k {
+        "team" => " This is a team project or someone else's, and I contributed to it."
+        "course" => " I did this as learning or course work."
+        "practice" => " This was a practice project."
+        _ => ""
+    }
+    if !p.by.is_empty() { credit = " ${p.by}" }
+    if p.s.contains("not") { credit.push(" ${p.s}.") }
+    base.with("${p.about()}$credit")
+}
+
+pub fn Brain.skill(b: Brain, i: u64, q: str, rest: Vec<str>) -> Reply {
+    let t = b.data.topics[i].clone()
+    let direct = b.users(t.n)
+    let broad = b.wide(t.n)
+    let field = is_broad(t.n) || (direct.len() < 3 && broad.len() > direct.len())
+    let l = if field { broad.clone() } else { direct.clone() }
+    if b.hit(r#"\b(live|online|deployed|demos?)\b"#, q) && b.hit(r#"\b(projects|apps|demos)\b"#, q) {
+        let live: Vec<u64> = []
+        for k in l { if !b.data.projects[k].live.is_empty() { live.push(k) } }
+        l = live
+    }
+    let c: Vec<u64> = []
+    for k in 0..b.data.courses.len() { if b.data.courses[k].c.contains(t.n) { c.push(k) } }
+    let odd = b.odd(rest)
+    let taken = b.course_items(c, 99)
+    let have = if b.hit("^(git|github|version control)$", std.text.lower(t.n)) {
+        "I use it across my projects, and my public code is on GitHub."
+    } else if l.len() > 0 {
+        if field && broad.len() > direct.len() {
+            let verb = if l.len() == 1 { "of mine uses" } else { "of mine use" }
+            "${many(l.len(), "project")} $verb ${t.n} or something under it.${tail(l.len())}"
+        } else { "I've used ${t.n} in ${many(l.len(), "project")}.${tail(l.len())}" }
+    } else if c.len() > 0 {
+        "I've done ${many(c.len(), "course")} covering ${t.n}, but I have no project recorded with it."
+    } else if t.i > 0 {
+        "${t.n} is one of my interests. I have no project recorded with it yet."
+    } else { "${t.n} is on my skills list, but I have no project recorded with it." }
+    let base = say("graph", "")
+    base.list = if l.len() > 0 { b.listed(l, 8) } else { taken.clone() }
+    base.about = about_of("skill", t.n)
+    if odd.len() > 0 {
+        let r = base.with("I have nothing recorded about \"${std.text.join(odd, " ")}\". What I do have: $have")
+        r.partial = true
+        return r
+    }
+    if b.hit(r#"\b(which|what)\b"#, q) && !b.hit(r#"\b(projects?|apps?|courses?|certificates?|built|build|made|what (is|are))\b"#, q) {
+        let kids = b.most_used(b.below(t.n).items())
+        if kids.len() > 1 {
+            let r = base.with("Under ${t.n}, these are the ones I've used most:")
+            r.list = b.skill_items(kids, false)
+            return r
+        }
+    }
+    if b.hit(COURSE, q) || b.hit(LEARNED, q) {
+        if c.len() > 0 {
+            let r = base.with("Courses and events I've done on ${t.n}:")
+            r.list = taken.clone()
+            return r
+        }
+        let used = if l.len() > 0 { " I have used it in ${many(l.len(), "project")}." } else { "" }
+        let r = base.with("I have no course recorded on ${t.n}.$used")
+        r.partial = true
+        return r
+    }
+    let rate = if !t.l.is_empty() && !b.hit(COUNT, q) { "I rate myself ${std.text.lower(t.l)} in ${t.n}. " } else { "" }
+    base.with("$rate$have")
+}
+
+/// Skill names with how many projects use each, most used first. Unused ones are left out.
+pub fn Brain.most_used(b: Brain, names: Vec<str>) -> Vec<(str, u64)> {
+    let out: Vec<(str, u64)> = []
+    for n in names {
+        let k = 0u64
+        for p in b.data.projects { if p.t.contains(n) { k += 1 } }
+        if k > 0 { out.push((n.clone(), k)) }
+    }
+    out.sort_by { x, y => y.1.cmp(x.1) }
+    out
+}
+pub fn Brain.skill_items(b: Brain, l: Vec<(str, u64)>, levels: bool) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for x in l {
+        if out.len() >= 8 { break }
+        let text = "${x.0}, ${many(x.1, "project")}"
+        let node = 0u64
+        for i in 0..b.data.topics.len() {
+            if b.data.topics[i].n == x.0 {
+                node = b.data.projects.len() + i + 1
+                if levels && !b.data.topics[i].l.is_empty() { text.push(", ${std.text.lower(b.data.topics[i].l)}") }
+            }
+        }
+        out.push(Item { text, href: "", ask: "Which projects use ${x.0}?", node })
+    }
+    out
+}

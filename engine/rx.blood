@@ -1,0 +1,287 @@
+/// A small backtracking pattern matcher: literals, `.`, classes, groups, `|`, `? * +`, `\b`,
+/// `^`, `$` and lookahead. It compiles a pattern to a short program with relative jumps.
+/// It covers what the question rules need, and adds far less to the download than `regex`.
+namespace brain
+
+@derive(Copy)
+pub enum Op {
+    Byte { b: u8 }
+    Any
+    Class { at: u32, neg: bool }
+    Split { a: i64, b: i64 }
+    Jump { by: i64 }
+    Edge
+    Start
+    End
+    Look { neg: bool, size: i64 }
+    Done
+}
+
+/// `first` holds the bytes a match can start with, so most places are skipped without running anything.
+pub struct Pattern { ops: Vec<Op>, classes: Vec<[bool; 256]>, first: [bool; 256], any: bool, start: bool }
+priv struct Reader { src: Vec<u8>, at: u64, classes: Vec<[bool; 256]> }
+
+pub fn word_byte(b: u8) -> bool {
+    (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
+priv fn join_ops(mut to: Vec<Op>, from: Vec<Op>) { for op in from { to.push(op) } }
+
+priv fn read_any(mut r: Reader) -> Vec<Op> {
+    let left = read_run(mut r)
+    if r.at < r.src.len() && r.src[r.at] == '|' {
+        r.at += 1
+        let right = read_any(mut r)
+        let out: Vec<Op> = [Op.Split { a: 1, b: left.len().to_i64() + 2 }]
+        join_ops(mut out, left)
+        out.push(Op.Jump { by: right.len().to_i64() + 1 })
+        join_ops(mut out, right)
+        return out
+    }
+    left
+}
+
+priv fn read_run(mut r: Reader) -> Vec<Op> {
+    let out: Vec<Op> = []
+    while r.at < r.src.len() && r.src[r.at] != '|' && r.src[r.at] != ')' {
+        let one = read_one(mut r)
+        let n = one.len().to_i64()
+        let next: u8 = if r.at < r.src.len() { r.src[r.at] } else { 0u8 }
+        if next == '?' {
+            r.at += 1
+            out.push(Op.Split { a: 1, b: n + 1 })
+            join_ops(mut out, one)
+        } else if next == '*' {
+            r.at += 1
+            out.push(Op.Split { a: 1, b: n + 2 })
+            join_ops(mut out, one)
+            out.push(Op.Jump { by: 0 - (n + 1) })
+        } else if next == '+' {
+            r.at += 1
+            join_ops(mut out, one)
+            out.push(Op.Split { a: 0 - n, b: 1 })
+        } else {
+            join_ops(mut out, one)
+        }
+    }
+    out
+}
+
+priv fn class_of(letter: u8) -> [bool; 256] {
+    let set: [bool; 256] = [false; 256]
+    for i in 0..256u64 {
+        let b = i.to_u8()
+        if letter == 'w' { set[i] = word_byte(b) }
+        if letter == 'd' { set[i] = b >= '0' && b <= '9' }
+        if letter == 's' { set[i] = b == ' ' || (b >= 9u8 && b <= 13u8) }
+    }
+    set
+}
+
+priv fn add_class(mut r: Reader, set: [bool; 256], neg: bool) -> Vec<Op> {
+    r.classes.push(set)
+    [Op.Class { at: (r.classes.len() - 1).to_u32(), neg }]
+}
+
+priv fn read_one(mut r: Reader) -> Vec<Op> {
+    let c = r.src[r.at]
+    r.at += 1
+    if c == '(' {
+        let look = 0u64
+        if r.src[r.at] == '?' {
+            let kind = r.src[r.at + 1]
+            look = if kind == '=' { 1u64 } else if kind == '!' { 2u64 } else { 0u64 }
+            r.at += 2
+        }
+        let body = read_any(mut r)
+        r.at += 1
+        if look == 0 { return body }
+        let out: Vec<Op> = [Op.Look { neg: look == 2, size: body.len().to_i64() + 2 }]
+        join_ops(mut out, body)
+        out.push(Op.Done)
+        return out
+    }
+    if c == '[' {
+        let set: [bool; 256] = [false; 256]
+        let neg = r.src[r.at] == '^'
+        if neg { r.at += 1 }
+        while r.src[r.at] != ']' {
+            let a = r.src[r.at]
+            if r.src[r.at + 1] == '-' && r.src[r.at + 2] != ']' {
+                for i in a.to_u64()..=r.src[r.at + 2].to_u64() { set[i] = true }
+                r.at += 3
+            } else {
+                set[a.to_u64()] = true
+                r.at += 1
+            }
+        }
+        r.at += 1
+        return add_class(mut r, set, neg)
+    }
+    if c == '\\' {
+        let e = r.src[r.at]
+        r.at += 1
+        if e == 'b' { return [Op.Edge] }
+        if e == 'w' || e == 'd' || e == 's' { return add_class(mut r, class_of(e), false) }
+        return [Op.Byte { b: e }]
+    }
+    if c == '.' { return [Op.Any] }
+    if c == '^' { return [Op.Start] }
+    if c == '$' { return [Op.End] }
+    [Op.Byte { b: c }]
+}
+
+pub fn pattern(src: str) -> Pattern {
+    let r = Reader { src: std.bytes.of_str(src), at: 0, classes: [] }
+    let ops = read_any(mut r)
+    ops.push(Op.Done)
+    let p = Pattern { ops, classes: r.classes.clone(), first: [false; 256], any: false, start: r.src.len() > 0 && r.src[0] == '^' && !src.contains("|^") && !splits(r.src) }
+    let set: [bool; 256] = [false; 256]
+    let any = opens(p, 0, mut set)
+    p.first = set
+    p.any = any
+    p
+}
+
+/// Does a "|" stand outside every bracket?
+priv fn splits(s: [u8]) -> bool {
+    let depth = 0i64
+    let i = 0u64
+    while i < s.len() {
+        if s[i] == '\\' { i += 1 } else if s[i] == '(' || s[i] == '[' { depth += 1 } else if s[i] == ')' || s[i] == ']' { depth -= 1 } else if s[i] == '|' && depth == 0 { return true }
+        i += 1
+    }
+    false
+}
+
+/// Collects the bytes that can come first. Returns true when a match can start with nothing.
+priv fn opens(p: Pattern, from_pc: i64, mut set: [bool; 256]) -> bool {
+    let pc = from_pc
+    while true {
+        match p.ops[pc.to_u64()] {
+            .Done => return true,
+            .Byte { b } => {
+                set[b.to_u64()] = true
+                return false
+            }
+            .Any => return true,
+            .Class { at, neg } => {
+                for i in 0..256u64 { if p.classes[at.to_u64()][i] != neg { set[i] = true } }
+                return false
+            }
+            .Jump { by } => {
+                if by < 0 { return true }
+                pc += by
+            }
+            .Split { a, b } => {
+                if a < 0 { pc += b } else {
+                    if opens(p, pc + a, mut set) { return true }
+                    pc += b
+                }
+            }
+            .Edge => pc += 1,
+            .Start => pc += 1,
+            .End => return true,
+            .Look { size, .. } => pc += size,
+        }
+    }
+    true
+}
+
+/// Where a match that starts exactly at `from` ends.
+priv fn run(p: Pattern, s: [u8], from_pc: i64, from: u64) -> Option<u64> {
+    let pc = from_pc
+    let i = from
+    while true {
+        match p.ops[pc.to_u64()] {
+            .Done => return .Some(i),
+            .Byte { b } => {
+                if i >= s.len() || s[i] != b { return .None }
+                i += 1
+                pc += 1
+            }
+            .Any => {
+                if i >= s.len() { return .None }
+                i += 1
+                pc += 1
+            }
+            .Class { at, neg } => {
+                if i >= s.len() || p.classes[at.to_u64()][s[i].to_u64()] == neg { return .None }
+                i += 1
+                pc += 1
+            }
+            .Jump { by } => pc += by,
+            .Split { a, b } => {
+                if run(p, s, pc + a, i) is .Some(end) { return .Some(end) }
+                pc += b
+            }
+            .Edge => {
+                let before = i > 0 && word_byte(s[i - 1])
+                let after = i < s.len() && word_byte(s[i])
+                if before == after { return .None }
+                pc += 1
+            }
+            .Start => {
+                if i != 0 { return .None }
+                pc += 1
+            }
+            .End => {
+                if i != s.len() { return .None }
+                pc += 1
+            }
+            .Look { neg, size } => {
+                if run(p, s, pc + 1, i).is_some() == neg { return .None }
+                pc += size
+            }
+        }
+    }
+    .None
+}
+
+/// The first match at or after `from`.
+pub fn Pattern.find(p: Pattern, s: str, from: u64) -> Option<(u64, u64)> {
+    let bytes: [u8] = s
+    for i in from..bytes.len() + 1 {
+        if p.start && i > 0 { break }
+        if !p.any && (i == bytes.len() || !p.first[bytes[i].to_u64()]) { continue }
+        if run(p, bytes, 0, i) is .Some(end) { return .Some((i, end)) }
+    }
+    .None
+}
+
+pub fn Pattern.replace_all(p: Pattern, s: str, with: str) -> str {
+    let out = ""
+    let at = 0u64
+    while at <= s.len() {
+        let .Some(hit) = p.find(s, at) else { break }
+        out.push(s[at..hit.0])
+        out.push(with)
+        if hit.1 == hit.0 { break }
+        at = hit.1
+    }
+    if at < s.len() { out.push(s[at..s.len()]) }
+    out
+}
+
+/// Does `s` contain a match?
+pub fn hit(src: str, s: str) -> bool { pattern(src).find(s, 0).is_some() }
+
+/// The pattern for `src`, compiled when the page opened.
+pub fn Brain.hit(b: Brain, src: str, s: str) -> bool {
+    match b.rules.get_view(src) {
+        .Some(p) => p.find(s, 0).is_some()
+        .None => hit(src, s)
+    }
+}
+
+test "patterns" {
+    assert hit(r#"\b(when|date)\b"#, "and when was it")
+    assert !hit(r#"\b(when|date)\b"#, "whenever dates")
+    assert hit(r#"^(so |and )?who(?: is|'s) (he)\b(?!.*\bwork\w*)"#, "so who is he then")
+    assert !hit(r#"^(so |and )?who(?: is|'s) (he)\b(?!.*\bwork\w*)"#, "who is he working for")
+    assert hit(r#"\b(best|good) at(?=[, ]*(overall|honestly)?[?.! ]*$)"#, "what is he good at?")
+    assert !hit(r#"\b(best|good) at(?=[, ]*(overall|honestly)?[?.! ]*$)"#, "good at python")
+    assert hit(r#"\b20\d\d\b"#, "in 2025") && !hit(r#"^[^a-c]+$"#, "xbx")
+    assert pattern(r#"\bcat(s)?\b"#).replace_all("cats and a cat", "dog") == "dog and a dog"
+    assert pattern(r#"((a|b) )+"#).find("xa b c", 0) == .Some((1, 5))
+}

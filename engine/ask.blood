@@ -1,0 +1,930 @@
+/// Working out what a question is about, and which answer fits it.
+namespace brain
+
+/// A name found in a question: the things it can mean, and where it stands.
+pub struct Found { at: Vec<u64>, i: u64, n: u64, common: bool }
+/// How close a stored question is.
+@derive(Copy) priv struct Near { i: u64, at: u64, score: f64, agree: u64 }
+/// How well a description fits a project.
+@derive(Copy) priv struct Match { p: u64, own: bool, score: f64, cover: f64, hits: u64 }
+/// Everything known about the question while it is being answered.
+pub struct Asked {
+    question: str, raw: Vec<str>, ws: Vec<str>, key: str, fixed: str, c: Set<str>, near: Vec<Near>, gap: f64, off_topic: bool
+    about: Option<About>
+}
+
+const PRIVATE: str = r#"^(phone|number|mobile)$|\b(phone (number|no)|(your|his|kedhar) (phone|mobile|number|cell)|mobile number|contact number|(get|getting|being|are you) paid|whatsapp|salary|ctc|earn|earnings|how much do you make|income|net worth|home address|street|passport|aadhaar|pan card|passwords?|bank|religion|caste|father|mother|parents?|brother|sister|siblings?|family|girlfriend|boyfriend|wife|husband|married|dating|relationship|employee (id|code|number)|birthday|date of birth|born|politics|political)\b"#
+const OFF_TOPIC: str = r#"\b(can|could|will|would) you (build|make|create|design|write)\b|\b(what|which) (time|day|date|phone|laptop|car)\b|\b(have|has|did) (you|he) (written|write|wrote|publish\w*)\b"#
+
+/// Question shapes that mean the same as a stored question, however the rest is worded.
+pub fn shapes() -> Vec<(str, str)> {
+    [
+        (r#"\b(job|role|work|worked|intern\w*|do|did|doing)\b.*\b(before|prior to)\b.*\b(current|present|this|full[- ]?time|diligencevault)\b"#, "what internships have you done")
+        (r#"\b(what|how)\b.*\b(work|job|role|do)\b.*\b(involve|day[- ]to[- ]day|typical day|daily)\b|\bday[- ]to[- ]day\b"#, "what does your job involve")
+        (r#"\bwhen did (you|he|kedhar) (become|start|join)\b.*\b(there|developer|company|current|job|work)\b"#, "where do you work")
+        (r#"^(so |and |ok )?who(?: is|'s) (kedhar|this guy|he)\b(?!.*\b(work|hire|boss|friend)\w*)"#, "who are you")
+        (r#"\b(hire|engage|contract)\b.*\b(open|available|interested|up for)\b|\b(open|available)\b.*\b(contract|freelance|part[- ]time)\b"#, "are you available for freelance")
+        (r#"\blanguages? (can|do) (you|he) (write|code|program)\b"#, "what programming languages do you know")
+        (r#"\blanguages? (can|do) (you|he) (chat|talk|converse|speak)\b"#, "what languages do you speak")
+        (r#"\b(you|he|kedhar) (come |originally |come originally )?from( originally)?\??$"#, "where are you from")
+        (r#"\bideas?\b.*\b(haven't|havent|not|never|yet)\b.*\b(built|build|started|made|begun)\b"#, "have you started any of your ideas")
+    ]
+}
+
+// ---------- spelling and names ----------
+
+pub fn apart(a: str, b: str, max: u64) -> u64 { std.text.damerau_levenshtein(a, b, max) ?? 9 }
+
+pub fn Brain.spell(b: Brain, w: str) -> str {
+    let x = b.x
+    if w.len() < 4 || b.known.contains(w) || x.plain.contains(w) || x.fill.contains(w) || b.facts.contains(w) || b.hit("[0-9.+#]", w) { return w.clone() }
+    let max = if w.len() >= 9 { 2u64 } else { 1u64 }
+    let best: Vec<str> = []
+    let d = max + 1
+    for pass in 0..2u64 {
+        let list: [str] = if pass == 0 { b.known.items_view() } else { b.factual.view_of() }
+        for k in list {
+            if k.len() < 5 || k.byte(0) != w.byte(0) || (w.len() == 4 && k.len() != 5) { continue }
+            let gap = apart(w, k, max)
+            if gap > 1 && pass == 1 { continue }
+            if gap < d {
+                d = gap
+                best = [k.clone()]
+            } else if gap == d && gap <= max { best.push(k.clone()) }
+        }
+    }
+    if d > max { return w.clone() }
+    for k in best { if b.x.stem(k) != b.x.stem(best[0]) { return w.clone() } }
+    best[0].clone()
+}
+pub fn Brain.spell_all(b: Brain, ws: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in ws { out.push(b.spell(w)) }
+    out
+}
+
+pub fn letters(s: str) -> Vec<u8> {
+    let v: Vec<u8> = std.bytes.of_str(s)
+    v.sort()
+    v
+}
+
+pub fn Brain.guess(b: Brain, k: str) -> Vec<u64> {
+    let all: Vec<u64> = []
+    let groups = 0u64
+    let mine = letters(k)
+    for name in b.names.keys_view() {
+        if name.len() <= 6 || name.byte(0) != k.byte(0) { continue }
+        if apart(k, name, if k.len() > 9 { 2 } else { 1 }) <= 2 || (name.len() == k.len() && letters(name) == mine) {
+            groups += 1
+            for t in b.names.lookup(name) ?? [] { all.push(t) }
+        }
+    }
+    if groups == 1 { return all }
+    let kin: Vec<u64> = []
+    for t in all { if b.things[t].kind == .Project { kin.push(b.things[t].at) } }
+    if all.len() > 0 && kin.len() == all.len() { return [b.by_fame(kin)[0]] }
+    []
+}
+
+/// The names in a question, longest first, and the words left over.
+pub fn Brain.spot(b: Brain, ws: Vec<str>) -> (Vec<Found>, Vec<str>) {
+    let found: Vec<Found> = []
+    let taken: Vec<bool> = Vec.filled(ws.len(), false)
+    let n = std.num.min(14u64, ws.len())
+    while n > 0 {
+        for i in 0..ws.len() + 1 - n {
+            let clash = false
+            for j in i..i + n { if taken[j] { clash = true } }
+            if clash { continue }
+            let k = ""
+            let all_known = true
+            for j in i..i + n {
+                k.push(squash(ws[j]))
+                if !b.known.contains(ws[j]) && !b.x.plain.contains(ws[j]) { all_known = false }
+            }
+            let at = b.names.lookup(k) ?? []
+            if at.is_empty() && k.len() > 4 && k.ends_with("s") { at = b.names.lookup(k[0..k.len() - 1].clone()) ?? [] }
+            if at.is_empty() && k.len() > 6 && n < 5 && !all_known { at = b.guess(k) }
+            if at.is_empty() || (b.x.stop.contains(ws[i]) && n < 2 && k != "r") { continue }
+            let common = b.x.common.contains(k) || (k.len() < 3 && !among(k, "ai ml js ts dl dv"))
+            found.push(Found { at, i, n, common })
+            for j in i..i + n { taken[j] = true }
+        }
+        n -= 1
+    }
+    found.sort_by { x, y => x.i.cmp(y.i) }
+    let rest: Vec<str> = []
+    for i in 0..ws.len() { if !taken[i] { rest.push(ws[i].clone()) } }
+    (found, rest)
+}
+
+// ---------- stored answers ----------
+
+pub fn Brain.weight(b: Brain, w: str) -> f64 {
+    match b.count.lookup(w) {
+        .Some(n) => std.f64.ln(1.0 + b.stored.len().to_f64() / (1.0 + n.to_f64()))
+        .None => 4.0
+    }
+}
+/// Sorts the higher score first.
+pub fn high_first(a: f64, b: f64) -> std.Ordering { if a > b { .Less } else if a < b { .Greater } else { .Equal } }
+pub fn overlap(a: Set<str>, b: Set<str>) -> f64 {
+    let n = 0u64
+    for w in a.items_view() { if b.contains(w) { n += 1 } }
+    let all = a.len() + b.len() - n
+    if all == 0 { 0.0 } else { n.to_f64() / all.to_f64() }
+}
+/// Stored answers, closest first.
+pub fn Brain.closest(b: Brain, c: Set<str>, all: Set<str>) -> Vec<Near> {
+    let best: Vec<Near> = []
+    let every: Vec<Near> = []
+    let place: Vec<u64> = Vec.filled(b.data.saved.len(), 9999u64)
+    let mine = 0.0
+    let worth: Map<str, f64> = Map.new()
+    for w in c.items_view() {
+        let v = b.weight(w)
+        worth.insert(w.clone(), v)
+        mine += v
+    }
+    for at in 0..b.stored.len() {
+        let s = b.stored[at]
+        let score = 0.0
+        if c.is_empty() {
+            score = overlap(all, s.all) * if s.c.len() > 1 { 0.5 } else { 1.25 }
+        } else {
+            let got = 0.0
+            for w in c.items_view() { if s.c.contains(w) { got += worth.lookup(w) ?? 0.0 } }
+            if got == 0.0 { continue }
+            let theirs = 0.0
+            for w in s.c.items_view() { theirs += b.weight(w) }
+            score = 2.0 * got / (mine + theirs) * 0.92 + 0.12 * overlap(all, s.all)
+        }
+        let one = Near { i: s.i, at, score, agree: 0 }
+        every.push(one)
+        if place[s.i] == 9999 {
+            place[s.i] = best.len()
+            best.push(one)
+        } else if score > best[place[s.i]].score { best[place[s.i]] = one }
+    }
+    best.sort_by { x, y => high_first(x.score, y.score) }
+    every.sort_by { x, y => high_first(x.score, y.score) }
+    if best.len() > 0 && !c.is_empty() {
+        let n = 0u64
+        for k in 0..std.num.min(4u64, every.len()) { if every[k].i == best[0].i { n += 1 } }
+        best[0] = Near { i: best[0].i, at: best[0].at, score: best[0].score, agree: n }
+    }
+    best
+}
+
+pub fn Brain.done(b: Brain, q: Asked, move r: Reply, matched: str, score: f64) -> Reply {
+    let next: Vec<str> = []
+    let same = squash(q.question.replace("?", ""))
+    for n in r.next { if squash(n.replace("?", "")) != same { next.push(n.clone()) } }
+    r.next = next
+    r.matched = matched.clone()
+    r.score = score
+    r.fixed = q.fixed.clone()
+    if r.about.is_none() && r.step == "unknown" { r.about = q.about.clone() }
+    r
+}
+pub fn Brain.saved(b: Brain, q: Asked, at: u64, score: f64) -> Reply {
+    let s = b.data.saved[b.stored[at].i].clone()
+    let r = say("saved", s.a)
+    r.links = s.links.clone()
+    r.about = s.about.clone()
+    b.done(q, move r, b.stored[at].q, score)
+}
+pub fn Brain.foreign(b: Brain, q: Asked) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in q.ws {
+        if b.x.stop.contains(w) || b.x.fill.contains(w) { continue }
+        if q.near.len() > 0 && b.vocab[q.near[0].i].contains(b.x.stem(w)) { continue }
+        out.push(w.clone())
+    }
+    out
+}
+/// Words the closest stored answer never uses.
+pub fn Brain.strange(b: Brain, q: Asked) -> bool {
+    if q.near.is_empty() { return false }
+    for w in b.foreign(q) { if !b.x.plain.contains(w) { return true } }
+    false
+}
+pub fn Brain.sure(b: Brain, q: Asked) -> bool {
+    q.near.len() > 0 && !q.off_topic && q.near[0].agree >= 2 && q.near[0].score >= 0.5 && q.gap >= 0.03 && !b.strange(q)
+}
+/// The one stored answer that a word such as "advice" belongs to.
+pub fn Brain.sign(b: Brain, c: Set<str>, names: Set<str>, key: str) -> Option<u64> {
+    if b.hit(r#"\b(touched|tried|written|write|wrote|publish\w*|sell|sold|won|own)\b"#, key) { return .None }
+    let owner: i64 = -1
+    let word = ""
+    for w in c.items_view() {
+        let o = b.owner.lookup(w) ?? -1
+        if o >= 0 && (b.count.lookup(w) ?? 0) > 1 {
+            if owner >= 0 && owner != o { return .None }
+            if owner < 0 { word = w.clone() }
+            owner = o
+        } else if !names.contains(w) && w != "start" && w != "learn" { return .None }
+    }
+    if owner < 0 { return .None }
+    for at in 0..b.stored.len() { if b.stored[at].i.to_i64() == owner && b.stored[at].c.contains(word) { return .Some(at) } }
+    .None
+}
+pub fn Brain.unknown(b: Brain, near: Vec<Near>, floor: f64) -> Reply {
+    let next: Vec<str> = []
+    for n in near {
+        if n.score <= floor { continue }
+        let q = b.data.saved[n.i].q[0].clone()
+        if next.len() < 3 && q != "how are you" && b.hit(r#"^(what|where|how|why|which|who|do|are|have|can)\b"#, q) { next.push("${high(q)}?") }
+    }
+    for q in ["What projects have you built?", "What are your skills?", "How do you like to work?"] {
+        if next.len() < 3 && !next.contains(q) { next.push(q.clone()) }
+    }
+    let r = say("unknown", "I don't have an answer recorded for that. You could try one of these:")
+    r.next = next
+    r
+}
+
+// ---------- finding a project from a description ----------
+
+pub fn Brain.seen(b: Brain, p: Paper, w: str) -> f64 {
+    let best = 0.0
+    let forms = b.x.like.lookup(w) ?? [w.clone()]
+    for x in forms {
+        let got = p.w.lookup(x) ?? 0.0
+        if got == 0.0 && x.len() > 4 {
+            for y in p.w.keys_view() {
+                if alike(x, y) {
+                    let v = (p.w.lookup(y) ?? 0.0) * 0.95
+                    if v > got { got = v }
+                }
+            }
+        }
+        if x != w { got = got * 0.85 }
+        if got > best { best = got }
+    }
+    best
+}
+
+pub fn Brain.search(b: Brain, ws: Vec<str>) -> Vec<Match> {
+    let q: Vec<str> = []
+    for w in b.x.content(ws) {
+        if b.x.talk.contains(w) || b.x.fill.contains(w) || among(w, "project build work hire") || q.contains(w) { continue }
+        q.push(w.clone())
+    }
+    if q.is_empty() { return [] }
+    let n = b.papers.len()
+    let score: Vec<f64> = Vec.filled(n, 0.0)
+    let hits: Vec<u64> = Vec.filled(n, 0u64)
+    let own: Vec<bool> = Vec.filled(n, true)
+    let full = 0.0
+    for w in q {
+        let row: Vec<f64> = []
+        let met = 0u64
+        for p in b.papers {
+            let v = b.seen(p, w)
+            row.push(v)
+            if v > 0.0 { met += 1 }
+        }
+        let rare = std.f64.ln(1.0 + n.to_f64() / (1.0 + met.to_f64()))
+        full += rare
+        let forms = b.x.like.lookup(w) ?? [w.clone()]
+        for i in 0..n {
+            if row[i] > 0.0 {
+                score[i] = score[i] + rare * row[i]
+                hits[i] = hits[i] + 1
+            }
+            if own[i] {
+                let yes = false
+                for z in forms { for y in b.papers[i].own.items_view() { if alike(z, y) { yes = true } } }
+                own[i] = yes
+            }
+        }
+    }
+    let out: Vec<Match> = []
+    for i in 0..n {
+        if hits[i] == 0 { continue }
+        let named = true
+        for w in q { if !b.papers[i].title.contains(w) { named = false } }
+        let k = b.data.projects[i].k.clone()
+        let less = if k == "course" || k == "practice" { 0.7 } else { 1.0 }
+        let extra = if named && less == 1.0 { 0.25 } else { 0.0 }
+        out.push(Match { p: i, own: own[i], score: score[i] / full * less + extra, cover: hits[i].to_f64() / q.len().to_f64(), hits: hits[i] })
+    }
+    out.sort_by { x, y => high_first(x.score, y.score) }
+    out
+}
+
+pub fn clauses(s: str) -> Vec<str> {
+    let t = s.replace(", ", ";")
+    for c in [".", "?", "!"] { t = t.replace(c, ";") }
+    let out: Vec<str> = []
+    for x in t.split(";") { if !x.trim().is_empty() { out.push(x.clone()) } }
+    out
+}
+
+/// Someone described a project without naming it. "strict" accepts only a clear match.
+pub fn Brain.described(b: Brain, q: Asked, strict: bool) -> Option<Reply> {
+    let key = q.key.clone()
+    if b.hit(r#"\b(intern|interned|internship|employed|hired|job|career|salary|you from|talking to|human)\b"#, key) && !b.hit(r#"\b(project|app|tool|system)\b"#, key) { return .None }
+    if q.off_topic || b.hit(r#"\bwrite me\b"#, key) { return .None }
+    if q.ws.len() < 9 && b.hit(r#"\b(you|your)\b"#, key) && !b.hit(r#"\b(build|built|building|made|make|making|created?|developed?|worked|anything|something|tools?|apps?|projects?|thing|software|sites?|websites?|one|code|bot|demo|platform|system|model|assistant|tuned?|trained?|use|used|with)\b|\bhave you\b|\byour \w+ \w+"#, key) { return .None }
+    let l = b.search(q.ws)
+    let parts = clauses(q.question)
+    if parts.len() > 1 && (l.is_empty() || l[0].score < 0.55) {
+        for part in parts {
+            let m = b.search(b.spell_all(b.x.words(part)))
+            if m.len() > 0 && m[0].hits > 1 && (l.is_empty() || m[0].score > l[0].score) {
+                l = []
+                for y in m { l.push(Match { p: y.p, own: false, score: y.score, cover: y.cover, hits: y.hits }) }
+            }
+        }
+    }
+    if l.is_empty() { return .None }
+    let a = l[0]
+    let far = l.len() < 2 || a.score - l[1].score >= 0.12
+    let clear = far || (a.cover == 1.0 && l[1].cover < 1.0 && a.hits > 1)
+    let name = b.data.projects[a.p].n.clone()
+    let top = if a.score > 1.0 { 1.0 } else { a.score }
+    let whole: Vec<u64> = []
+    for x in l { if x.cover == 1.0 { whole.push(x.p) } }
+    if !strict && a.own && a.hits == 1 && a.cover == 1.0 && whole.len() < 5 && !b.hit(r#"\b(your|am i|from scratch)\b"#, key) && b.hit(r#"\b(projects?|apps?|tools?|sites?|websites?|games?|thing|one|bot|something|anything|software)\b"#, key) {
+        let r = if whole.len() == 1 { b.project(a.p, key, []) } else { say("graph", "I'm not certain which one you mean. These come closest:") }
+        if whole.len() > 1 { r.list = b.listed(whole, 4) }
+        r.partial = true
+        return .Some(b.done(q, move r, "description", top))
+    }
+    if a.own && a.cover == 1.0 && a.score >= 0.8 && far && (a.hits > 1 || (a.score >= 1.05 && b.hit(r#"\b(projects?|apps?|tools?|sites?|websites?|games?|thing|one|bot|platform|system|the)\b"#, key))) {
+        return .Some(b.done(q, b.project(a.p, key, []), "$name (from the description)", top))
+    }
+    if strict { return .None }
+    if a.hits > 1 && a.score >= 0.55 && clear {
+        let r = b.project(a.p, key, [])
+        let p = b.data.projects[a.p].clone()
+        let uses: Vec<str> = []
+        for t in p.t { if !is_broad(t) { uses.push(t.clone()) } }
+        let more = if uses.len() > 0 && b.hit(r#"\b(which|what|how)\b"#, key) && !r.text.contains(" uses ") { " It uses ${join_and(first_n(uses, 12))}." } else { "" }
+        if r.list.is_empty() { r.list = lines(p.f) }
+        let body = if r.text.starts_with("$name: ") { high(r.text[name.len() + 2..r.text.len()].clone()) } else { r.text.clone() }
+        r.text = "I'm not certain, but the closest match is $name. $body$more"
+        r.partial = true
+        return .Some(b.done(q, move r, "$name (from the description)", a.score))
+    }
+    let some: Vec<u64> = []
+    let floor = if a.score - 0.12 > 0.55 { a.score - 0.12 } else { 0.55 }
+    for x in l { if x.hits > 1 && x.score >= floor { some.push(x.p) } }
+    if some.len() > 1 {
+        let r = say("graph", "I'm not certain which one you mean. These come closest:")
+        r.list = b.listed(some, 4)
+        r.partial = true
+        return .Some(b.done(q, move r, "several projects", a.score))
+    }
+    .None
+}
+
+// ---------- lists and totals ----------
+
+pub fn Brain.left(b: Brain, c: Set<str>, ok: str) -> Vec<str> {
+    let fine: Set<str> = Set.new()
+    for w in ok.split(" ") { fine.insert(b.x.stem(w)) }
+    let out: Vec<str> = []
+    for w in c.items_view() { if !fine.contains(w) { out.push(w.clone()) } }
+    out
+}
+pub fn Brain.has_all(b: Brain, text: str, need: Vec<str>) -> bool {
+    let h = to_set(b.x.content(b.x.words(text)))
+    for w in need { if !h.contains(w) { return false } }
+    true
+}
+pub fn list_reply(text: str, move list: Vec<Item>) -> Reply {
+    let r = say("graph", text)
+    r.list = list
+    r
+}
+pub fn Brain.dated(b: Brain, l: Vec<u64>) -> Vec<Item> {
+    let out = b.listed(l, 5)
+    for i in 0..out.len() { out[i].text = "${out[i].text}, ${b.data.projects[l[i]].from}" }
+    out
+}
+
+pub fn Brain.lists(b: Brain, q: str, c: Set<str>) -> Option<Reply> {
+    let ps = b.data.projects
+    if c.contains("project") || c.contains("build") {
+        let odd = b.left(c, "project build work live recent finish code number count total far open online deployed person main other different overall side public favourite start plan idea pending unfinished upcoming first oldest earliest last recently used")
+        if odd.is_empty() {
+            let own: Vec<u64> = []
+            let live: Vec<u64> = []
+            let later: Vec<u64> = []
+            let byday: Vec<u64> = []
+            for i in 0..ps.len() {
+                if ps[i].k == "own" {
+                    own.push(i)
+                    if !ps[i].from.is_empty() { byday.push(i) }
+                }
+                if !ps[i].live.is_empty() { live.push(i) }
+                if ps[i].s.contains("not built") || ps[i].s.contains("pending") { later.push(i) }
+            }
+            if b.hit(r#"\b(not (yet )?(built|finished|started|done|complete)|unfinished|pending|planned|upcoming)\b"#, q) {
+                return .Some(list_reply("These are planned or not finished yet:", b.listed(later, 8)))
+            }
+            if b.hit(COUNT, q) {
+                let r = say("graph", "This page covers ${ps.len()} projects. ${own.len()} are my own builds, and the rest are course work, practice, team projects or work for others. ${live.len()} have a live link.")
+                r.next = ["What is your latest project?", "What is your favourite project?"]
+                return .Some(r)
+            }
+            if b.hit(r#"\b(latest|newest|recent|recently|last)\b"#, q) {
+                byday.sort_by { x, y => month_of(ps[y].from).cmp(month_of(ps[x].from)) }
+                return .Some(list_reply("My newest projects by start date:", b.dated(byday)))
+            }
+            if b.hit(r#"\b(first|oldest|earliest)\b"#, q) {
+                byday.sort_by { x, y => month_of(ps[x].from).cmp(month_of(ps[y].from)) }
+                return .Some(list_reply("My earliest recorded projects:", b.dated(byday)))
+            }
+            if c.contains("live") || b.hit(r#"\b(online|deployed)\b"#, q) {
+                return .Some(list_reply("${many(live.len(), "project")} have a live link.${tail(live.len())}", b.listed(b.by_fame(live), 8)))
+            }
+            if b.hit(r#"\b(projects?|apps?)\b|\bwhat (have|did|do|has) .*\b(built|build|made|make|created)\b"#, q) {
+                let r = list_reply("I've recorded ${own.len()} projects of my own. These are good ones to start with:", b.listed(b.by_fame(own), 8))
+                r.next = ["What is your favourite project?", "What is your latest project?", "How many projects have you done?"]
+                return .Some(r)
+            }
+        } else if odd.len() <= 3 {
+            let l: Vec<u64> = []
+            for i in 0..ps.len() {
+                let w = b.papers[i].own
+                let yes = true
+                for o in odd { if !w.contains(o) || !b.has_all("${ps[i].n} ${ps[i].d} ${std.text.join(ps[i].f, " ")} ${std.text.join(ps[i].t, " ")}", [o.clone()]) { yes = false } }
+                if yes { l.push(i) }
+            }
+            if l.len() > 0 {
+                let verb = if l.len() == 1 { "mentions" } else { "mention" }
+                return .Some(list_reply("${many(l.len(), "project")} $verb that.${tail(l.len())}", b.listed(b.by_fame(l), 8)))
+            }
+        }
+    }
+    if c.contains("course") || b.hit(r#"\b(workshops?|hackathons?|contests?|webinars?|fests?|simulations?|volunteer\w*)\b"#, q) {
+        let kind = if b.hit("workshop|webinar|contest|hackathon", q) { "workshop" } else if b.hit("volunteer|community", q) { "community" } else if b.hit("online", q) { "online" } else if b.hit("job simulation", q) { "simulation" } else { "" }
+        let year = ""
+        if pattern(r#"\b20\d\d\b"#).find(q, 0) is .Some(at) { year = q[at.0..at.1].clone() }
+        let odd = b.left(c, "course workshop hackathon contest webinar volunteer volunteering community online event number count total take took taken earn attend attended recent finish hold study learn far professional work job simulation favourite $year")
+        let l: Vec<u64> = []
+        for i in 0..b.data.courses.len() {
+            let x = b.data.courses[i]
+            if !kind.is_empty() && !std.text.lower(x.k).contains(kind) { continue }
+            if !year.is_empty() && !x.w.contains(year) { continue }
+            if odd.len() > 0 && !b.has_all("${x.n} ${x.o} ${x.a} ${std.text.join(x.c, " ")}", odd) { continue }
+            l.push(i)
+        }
+        if l.is_empty() {
+            if odd.len() > 0 { return .None }
+            let r = say("graph", "I have none recorded for that.")
+            r.partial = true
+            return .Some(r)
+        }
+        l.sort_by { x, y => month_of(b.data.courses[y].w).cmp(month_of(b.data.courses[x].w)) }
+        let noun = if l.len() == 1 { "course or event" } else { "courses and events" }
+        let from = if year.is_empty() { "" } else { " from $year" }
+        let that = if odd.len() > 0 { " that match" } else { "" }
+        return .Some(list_reply("I have ${l.len()} $noun recorded$from$that.${tail(l.len())}", b.course_items(l, 8)))
+    }
+    if b.hit(r#"\b(work|career|experience|worked|employment|jobs?|companies|roles?)\b"#, q) && b.left(c, "work history journey background professional previous past far before time path role summary timeline number").is_empty() {
+        return .Some(list_reply("My work so far:", b.job_items("")))
+    }
+    if b.hit(r#"\b(most|main|top)\b.*\b(used|use|common)\b|\buse(d)? (the )?most\b"#, q) && b.left(c, "stack skill language used project favourite common often main").is_empty() {
+        let names: Vec<str> = []
+        for t in b.data.topics {
+            if !b.hit("^(Web development|Artificial Intelligence|Git|GitHub|version control|Data science|AI agents|Generative AI|Large Language Models)$", t.n) { names.push(t.n.clone()) }
+        }
+        return .Some(list_reply("The technologies I've used in the most projects:", b.skill_items(b.most_used(names), false)))
+    }
+    if b.hit(r#"\b(advanced|strongest|expert)\b"#, q) && b.left(c, "advanced strongest expert skill stack area level").is_empty() {
+        let l: Vec<str> = []
+        for t in b.data.topics { if t.l == "Advanced" { l.push(t.n.clone()) } }
+        return .Some(say("graph", "I rate myself advanced in ${join_and(l)}."))
+    }
+    .None
+}
+pub fn Brain.job_items(b: Brain, at: str) -> Vec<Item> {
+    let out: Vec<Item> = []
+    for j in b.data.jobs {
+        if !at.is_empty() && j.o != at { continue }
+        let node = 0u64
+        for i in 0..b.things.len() { if b.things[i].kind == .Job && b.things[i].name == j.o { node = i + 1 } }
+        out.push(Item { text: j.text(), href: "", ask: "", node })
+    }
+    out
+}
+
+// ---------- the question ----------
+
+pub fn Brain.pick(b: Brain, found: Vec<Found>, kind: Kind) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for f in found {
+        for t in f.at {
+            if b.things[t].kind == kind {
+                if !out.contains(t) { out.push(t) }
+                break
+            }
+        }
+    }
+    out
+}
+pub fn Brain.named(b: Brain, a: About) -> Option<u64> {
+    for i in 0..b.things.len() { if b.things[i].kind.label() == a.kind && b.things[i].name == a.n { return .Some(i) } }
+    .None
+}
+pub fn quoted(l: Vec<str>) -> str { "\"${std.text.join(l, " ")}\"" }
+
+/// "How is X connected to Y?" The JavaScript engine has no answer to this one.
+pub fn Brain.linked(b: Brain, q: Asked) -> Option<Reply> {
+    if !b.hit(r#"\b(connect\w*|path|linked|relat\w*|link between|common|between)\b"#, q.key) { return .None }
+    let (found, _) = b.spot(q.ws)
+    let ends: Vec<u64> = []
+    for f in found { if !ends.contains(f.at[0]) && b.things[f.at[0]].kind != .Area { ends.push(f.at[0]) } }
+    if ends.len() != 2 { return .None }
+    .Some(b.done(q, b.path_reply(ends[0] + 1, ends[1] + 1), "a path", 1.0))
+}
+pub fn Brain.path_reply(b: Brain, from: u64, to: u64) -> Reply {
+    let path = b.net.route(from, to)
+    let x = b.net.label[from].clone()
+    let y = b.net.label[to].clone()
+    if path.len() < 2 { return say("path", "I found no path between $x and $y.") }
+    let steps = path.len() - 1
+    let r = say("path", if steps == 1 { "$x and $y are directly connected." } else { "$x and $y are $steps steps apart." })
+    for i in 0..steps {
+        let to_line = line("${b.net.says(path[i], path[i + 1])}")
+        to_line.node = path[i + 1]
+        r.list.push(to_line)
+    }
+    r.path = path
+    r
+}
+
+/// One word of a question, and what the engine made of it.
+@derive(std.Json) pub struct Word { was: str, now: str, role: str, name: str = "", node: u64 = 0 }
+pub fn Brain.words_of(b: Brain, question: str) -> Vec<Word> {
+    let raw = first_n(b.x.words(question), 60)
+    let ws = b.spell_all(raw)
+    let (found, _) = b.spot(ws)
+    let out: Vec<Word> = []
+    for i in 0..ws.len() {
+        let role = if b.x.stop.contains(ws[i]) || b.x.fill.contains(ws[i]) { "skip" } else { "clue" }
+        out.push(Word { was: raw[i].clone(), now: ws[i].clone(), role: role.clone(), name: "", node: 0 })
+    }
+    for f in found {
+        for j in f.i..f.i + f.n { out[j] = Word { was: raw[j].clone(), now: ws[j].clone(), role: "name", name: b.things[f.at[0]].name.clone(), node: f.at[0] + 1 } }
+    }
+    out
+}
+
+/// The answer to one question, with the nodes to light up.
+pub fn Brain.ask(b: Brain, question: str, about: Option<About>) -> Reply {
+    let r = b.think(question, about)
+    let nodes: Vec<u64> = []
+    if r.about is .Some(a) { if b.named(a) is .Some(t) { nodes.push(t + 1) } }
+    if r.step != "unknown" && r.step != "private" {
+        for l in r.list { if l.node > 0 && !nodes.contains(l.node) { nodes.push(l.node) } }
+        for i in r.path { if !nodes.contains(i) { nodes.push(i) } }
+        if nodes.is_empty() {
+            let (found, _) = b.spot(b.x.words("$question $${r.text}".replace("$", " ")))
+            for f in found {
+                let t = f.at[0]
+                if !f.common && b.things[t].kind != .Area && nodes.len() < 8 && !nodes.contains(t + 1) { nodes.push(t + 1) }
+            }
+        }
+    }
+    r.nodes = nodes
+    r
+}
+
+pub fn Brain.think(b: Brain, asked: str, about: Option<About>) -> Reply {
+    let question = asked.clone()
+    let lower = std.text.lower(asked).replace("‘", "'").replace("’", "'")
+    for s in shapes() {
+        if b.hit(s.0, lower) {
+            let named = false
+            let (found, _) = b.spot(b.x.words(lower))
+            for f in found {
+                for t in f.at {
+                    let k = b.things[t].kind
+                    if (k == .Project || k == .Teacher) && !b.x.common.contains(squash(b.things[t].name)) { named = true }
+                }
+            }
+            if !named && !b.hit(PRIVATE, lower) { question = s.1.clone() }
+            break
+        }
+    }
+    let raw = first_n(b.x.words(question), 60)
+    let ws = b.spell_all(raw)
+    let key = std.text.join(ws, " ")
+    let c: Set<str> = Set.new()
+    for w in b.x.content(ws) { if !b.x.fill.contains(w) { c.insert(w.clone()) } }
+    let q = Asked {
+        question, raw: raw.clone(), ws: ws.clone(), key: key.clone(), fixed: if std.text.join(raw, " ") == key { "" } else { key.clone() }
+        c: c.clone(), near: [], gap: 0.0, off_topic: b.hit(OFF_TOPIC, key), about: about.clone()
+    }
+    if ws.is_empty() { return b.done(q, b.unknown([], 0.0), "", 0.0) }
+    if b.reasoned(q) is .Some(r) { return r }
+    if b.linked(q) is .Some(r) { return r }
+
+    let bare = pattern(r#"^((so|and|hey|hi|hello|ok|please|can you tell me|could you tell me|i want to know|tell me) )+"#).replace_all(key, "")
+    bare = pattern(r#"( (please|kedhar|bro|man))+$"#).replace_all(bare, "")
+
+    // A short question straight after a project answer is about that project.
+    if about is .Some(a) {
+        if a.kind == "project" && ws.len() < 7 && !b.hit(r#"\b(you|your|kedhar|he|his|projects)\b"#, key) {
+            let topic = b.hit(r#"\b(tech|technology|public)\b"#, key)
+            for p in [TECH, LINK, WHEN, STATUS, FEATURES, WHY, LEARNED] { if !topic && b.hit(p, key) { topic = true } }
+            let mine: Vec<str> = []
+            for w in ws { if w != "public" { mine.push(w.clone()) } }
+            let (found, _) = b.spot(ws)
+            if topic && b.odd(mine).is_empty() && found.is_empty() {
+                if b.named(a) is .Some(t) { return b.done(q, b.project(b.things[t].at, key, mine), a.n, 1.0) }
+            }
+        }
+    }
+    if b.hit(r#"\bfreelanc\w*"#, key) && b.hit(r#"\b(done|did|before|past|previous|ever|any)\b"#, key) && !b.hit(r#"\b(open|available|take|offer)\b"#, key) {
+        let l: Vec<Item> = []
+        for j in b.data.jobs { if std.text.lower(j.k).contains("freelance") { l.push(line(j.text())) } }
+        if l.len() > 0 { return b.done(q, list_reply("My freelance work so far:", l), "freelance work", 1.0) }
+    }
+    let slim = plain_words(b.x, ws)
+    for pass in 0..3u64 {
+        for at in 0..b.stored.len() {
+            let s = b.stored[at]
+            if (pass == 0 && s.key == key) || (pass == 1 && s.key == bare) || (pass == 2 && !slim.is_empty() && s.bare == slim) { return b.saved(q, at, 1.0) }
+        }
+    }
+    if b.hit(PRIVATE, key) {
+        let r = say("private", "I keep that private. For anything personal, email me.")
+        r.links = [["Email", "mailto:kedhareswer.12110626@gmail.com"]]
+        return b.done(q, r, "private topic", 1.0)
+    }
+    q.near = b.closest(c, to_set(ws))
+    let has_top = q.near.len() > 0
+    let top = if has_top { q.near[0] } else { Near { i: 0, at: 0, score: 0.0, agree: 0 } }
+    q.gap = top.score - if q.near.len() > 1 { q.near[1].score } else { 0.0 }
+    let strange = b.strange(q)
+
+    let (found, rest) = b.spot(ws)
+    let named = false
+    for f in found { for t in f.at { if f.n > 1 && b.things[t].kind == .Project { named = true } } }
+    if has_top && top.score >= 0.86 && q.gap >= 0.03 && !named && !strange { return b.saved(q, top.at, top.score) }
+
+    // A mistyped name can be spoiled by fixing its words one at a time, so try the original too.
+    if !q.fixed.is_empty() {
+        let (again, over) = b.spot(raw)
+        let better = false
+        for f in again { if f.n > 1 { for j in f.i..f.i + f.n { if !ws.contains(raw[j]) { better = true } } } }
+        if better {
+            found = again
+            rest = over
+        }
+    }
+    // An everyday word counts as a name only when the question is plainly about it.
+    let cue = b.hit(r#"\b(describe|supposed|explain|project|app|use|used|using|know|language|skill|experience|with|in|about|what is|built|made|good|learn|learned|learnt)\b"#, key)
+    let kept: Vec<Found> = []
+    for f in found {
+        if !f.common || ((cue || rest.is_empty()) && b.odd(rest).is_empty()) { kept.push(f.clone()) } else {
+            for j in f.i..f.i + f.n { if j < ws.len() { rest.push(ws[j].clone()) } }
+        }
+    }
+    found = kept
+    // "it" and "that" point at the last thing we talked about.
+    if found.is_empty() {
+        if about is .Some(a) {
+            let clean = b.odd(ws).is_empty()
+            let points = b.hit(r#"\b(it|its|that|this|that one|this one)\b"#, key)
+            let short = ws.len() < 7 && clean && !b.hit(r#"\b(you|your|projects|kedhar)\b"#, key)
+            if b.hit(r#"\b(it|its)\b"#, key) || (points && (!has_top || top.score < 0.7)) || short || (clean && b.hit(r#"\b(there|one)\b"#, key)) {
+                if b.named(a) is .Some(t) {
+                    found.push(Found { at: [t], i: 0, n: 0, common: false })
+                    rest = ws.clone()
+                }
+            }
+        }
+    }
+    if found.len() > 0 { if b.about_things(q, found, rest, top, has_top) is .Some(r) { return r } }
+
+    if has_top && !strange && !q.off_topic && top.score >= 0.7 && q.gap >= 0.02 { return b.saved(q, top.at, top.score) }
+    if has_top && !strange && b.hit(r#"^how do you\b"#, key) && top.score >= 0.55 && q.gap >= 0.05 { return b.saved(q, top.at, top.score) }
+    if b.sign(c, Set.new(), key) is .Some(at) { return b.saved(q, at, 0.7) }
+    if b.described(q, true) is .Some(r) { return r }
+
+    // Part of a project's name, such as "the emotion project".
+    let bits: Vec<str> = []
+    for w in c.items_view() { if !b.x.talk.contains(w) { bits.push(w.clone()) } }
+    if bits.len() > 0 && !q.off_topic && !b.hit(r#"\b(projects|apps)\b|\b(are|do) you (good|like|enjoy|love|into)\b"#, key) {
+        let l: Vec<u64> = []
+        for i in 0..b.papers.len() {
+            let yes = true
+            for w in bits { if !b.papers[i].title.contains(w) { yes = false } }
+            if yes { l.push(i) }
+        }
+        if l.len() == 1 && !(bits.len() == 1 && among(b.data.projects[l[0]].k, "course practice")) {
+            return b.done(q, b.project(l[0], key, []), b.data.projects[l[0]].n, 0.8)
+        }
+        if l.len() > 1 && l.len() < 7 && (!b.hit(r#"\byou\b"#, key) || b.hit(r#"\b(project|app|the|tool)\b"#, key)) {
+            return b.done(q, list_reply("More than one project matches. Which one do you mean?", b.listed(b.by_fame(l), 8)), "several projects", 0.6)
+        }
+    }
+    if b.idea_for(q, bits) is .Some(i) {
+        let r = say("graph", "This is a problem I want to explore. I haven't started it. The brief: ${b.data.ideas[i].d}")
+        r.about = about_of("idea", b.data.ideas[i].n)
+        return b.done(q, r, b.data.ideas[i].n, 0.8)
+    }
+    if b.lists(key, c) is .Some(r) { return b.done(q, r, "list", 1.0) }
+
+    let lead = pattern(r#"\b(?:do you know|have you (?:ever )?(?:used|tried|worked with|built with)|(?:experience|experienced|familiar|worked|comfortable) (?:with|in)|good (?:at|with|in)|can you (?:use|write|code in))\b(?: how to use)? "#)
+    if lead.find(key, 0) is .Some(at) {
+        let what: Vec<str> = []
+        for w in key[at.1..key.len()].clone().split(" ") { if !w.is_empty() && !b.x.stop.contains(w) && !b.x.talk.contains(w) { what.push(w.clone()) } }
+        if what.len() > 0 && what.len() < 4 && !(has_top && top.score > 0.6) {
+            let r = b.unknown([], 0.0)
+            r.text = "I have nothing recorded about ${quoted(what)}. You could try one of these:"
+            return b.done(q, r, "not recorded", 0.0)
+        }
+    }
+    if b.sure(q) { return b.saved(q, top.at, top.score) }
+    let odd = b.foreign(q)
+    if !has_top || top.score < 0.55 || odd.len() > 0 { if b.described(q, false) is .Some(r) { return r } }
+    // Close, but one word is new to me: name the word, and say which question the answer belongs to.
+    if has_top && c.len() > 0 && !q.off_topic && ((top.score >= 0.5 && top.agree >= 2 && odd.len() < 2) || (top.score >= 0.42 && odd.is_empty())) {
+        let r = b.saved(q, top.at, top.score)
+        let first = if odd.len() > 0 { "I have nothing recorded about \"${odd[0]}\"." } else { "I'm not sure I understood." }
+        r.text = "$first The closest thing I can answer is \"${high(b.data.saved[top.i].q[0])}?\": ${r.text}"
+        r.partial = true
+        return r
+    }
+    b.done(q, b.unknown(q.near, 0.25), if has_top { b.stored[top.at].q.clone() } else { "" }, top.score)
+}
+
+pub fn Brain.idea_for(b: Brain, q: Asked, bits: Vec<str>) -> Option<u64> {
+    let pool: Vec<str> = []
+    for w in bits { if w != "problem" && w != "concept" { pool.push(w.clone()) } }
+    if !b.hit(r#"\b(ideas?|problems?|concept|explore|about|what is)\b"#, q.key) { return .None }
+    let hits: Vec<u64> = []
+    if pool.len() > 0 { for i in 0..b.data.ideas.len() { if b.has_all(b.data.ideas[i].n, pool) { hits.push(i) } } }
+    if hits.len() == 1 { return .Some(hits[0]) }
+    if hits.len() > 1 || !b.hit(r#"\bideas?\b"#, q.key) { return .None }
+    let score: Vec<f64> = Vec.filled(b.data.ideas.len(), 0.0)
+    let sets: Vec<Vec<str>> = []
+    for x in b.data.ideas { sets.push(b.x.content(b.x.words("${x.n} ${x.d}"))) }
+    for w in pool {
+        if among(w, "idea save sav") { continue }
+        let with: Vec<u64> = []
+        for i in 0..sets.len() { if sets[i].any({ y => alike(w, y) }) { with.push(i) } }
+        for i in with { score[i] = score[i] + 1.0 / with.len().to_f64() }
+    }
+    let best = 0u64
+    for i in 0..score.len() { if score[i] > score[best] { best = i } }
+    let second = 0.0
+    for i in 0..score.len() { if i != best && score[i] > second { second = score[i] } }
+    if score[best] > 0.3 && score[best] > second + 0.1 { .Some(best) } else { .None }
+}
+
+/// The question names something: a project, a skill, a teacher, a job.
+pub fn Brain.about_things(b: Brain, q: Asked, found: Vec<Found>, rest: Vec<str>, top: Near, has_top: bool) -> Option<Reply> {
+    let key = q.key.clone()
+    let p = b.pick(found, .Project)
+    let s = b.pick(found, .Skill)
+    let j = b.pick(found, .Job)
+    let c = b.pick(found, .Course)
+    let idea = b.pick(found, .Idea)
+    let o = b.pick(found, .Teacher)
+    let area = b.pick(found, .Area)
+    let odd = b.odd(rest)
+    let wants_course = b.hit(COURSE, key) || rest.contains("learning")
+    let wants_project = b.hit(r#"\b(projects?|apps?|built|build|made|websites?)\b"#, key)
+    let names: Vec<str> = []
+    for f in found { names.push(b.things[f.at[0]].name.clone()) }
+    let label = join_and(names)
+    let skills: Vec<str> = []
+    for t in s { skills.push(b.things[t].name.clone()) }
+
+    if c.len() > 0 && p.is_empty() && (wants_course || s.is_empty()) {
+        let x = b.data.courses[b.things[c[0]].at].clone()
+        let covers = if x.c.len() > 0 { " It covers ${join_and(x.c)}." } else { "" }
+        let r = say("graph", "${x.text()}.$covers")
+        r.about = about_of("course", x.n)
+        return .Some(b.done(q, r, label, 1.0))
+    }
+    if idea.len() > 0 {
+        let x = b.data.ideas[b.things[idea[0]].at].clone()
+        let r = say("graph", "This is a problem I want to explore. I haven't started it. The brief: ${x.d}")
+        r.about = about_of("idea", x.n)
+        return .Some(b.done(q, r, label, 1.0))
+    }
+    if o.len() > 0 && p.is_empty() && j.is_empty() && (wants_course || s.is_empty()) {
+        let t = b.things[o[0]].name.clone()
+        let job = !wants_course && b.hit(r#"\b(work|worked|working|job|employed|intern\w*|hired|join|joined)\b"#, key)
+        let first = if job { "I have no job recorded at $t. " } else if odd.len() > 0 { "I have nothing recorded about ${quoted(odd)}. " } else { "" }
+        let r = list_reply("${first}Courses, events and roles from $t:", b.course_items(b.things[o[0]].list, 99))
+        r.partial = job || odd.len() > 0
+        return .Some(b.done(q, r, label, 1.0))
+    }
+    if j.len() > 0 {
+        let more: Vec<str> = []
+        for w in odd { if !b.hit(r#"^(roles?|responsib\w*|intern\w*|position|title|time|current|day|join\w*)$"#, w) { more.push(w.clone()) } }
+        let n = b.things[j[0]].name.clone()
+        let r = list_reply(if more.len() > 0 { "I have nothing recorded about ${quoted(more)} there. What I do have:" } else { "$n:" }, b.job_items(n))
+        r.partial = more.len() > 0
+        r.about = about_of("job", n)
+        return .Some(b.done(q, r, label, 1.0))
+    }
+    if p.is_empty() && s.len() > 0 {
+        if odd.len() > 0 {
+            let text = ""
+            for t in s { text.push("${b.things[t].name} ${std.text.join(b.data.topics[b.things[t].at].also, " ")} ") }
+            if b.sign(q.c, to_set(b.x.content(b.x.words(text))), key) is .Some(at) { return .Some(b.saved(q, at, 0.7)) }
+        }
+        if wants_course || b.hit(LEARNED, key) {
+            let l: Vec<u64> = []
+            for i in 0..b.data.courses.len() {
+                let h = to_set(b.x.content(b.x.words(b.data.courses[i].n)))
+                if odd.any({ w => h.contains(b.x.stem(w)) }) { l.push(i) }
+            }
+            if l.len() > 0 && l.len() < 6 {
+                let r = list_reply("The closest courses I've done:", b.course_items(l, 8))
+                r.partial = true
+                return .Some(b.done(q, r, label, 1.0))
+            }
+        }
+        if wants_course && (s.len() > 1 || !b.data.courses.any({ x => x.c.contains(skills[0]) })) {
+            if b.lists(key, q.c) is .Some(r) { return .Some(b.done(q, r, label, 1.0)) }
+        }
+        if odd.len() > 0 {
+            if b.sure(q) && top.score > 0.6 { return .Some(b.saved(q, top.at, top.score)) }
+            let broad = is_broad(skills[0])
+            if s.len() == 1 && broad && odd.len() > 1 && has_top && q.gap >= 0.02 && top.score >= 0.4 {
+                let all = true
+                for w in odd { if !b.vocab[top.i].contains(b.x.stem(w)) { all = false } }
+                if all { return .Some(b.saved(q, top.at, top.score)) }
+            }
+            let plain = s.len() == 1 && !broad && b.users(skills[0]).len() > 0 && b.hit(r#"\b(ever|used?|know|tests?|do you|have you|any project)\b"#, key)
+            if !plain { if b.described(q, false) is .Some(r) { return .Some(r) } }
+        }
+    }
+    if p.len() > 0 {
+        let at = b.things[p[0]].at
+        let x = b.data.projects[at].clone()
+        let base = say("graph", "")
+        base.links = x.links()
+        base.about = about_of("project", x.n)
+        if s.len() > 0 && !(wants_project && s.len() > p.len()) {
+            let yes: Vec<str> = []
+            let no: Vec<str> = []
+            for t in skills { if x.t.contains(t) { yes.push(t.clone()) } else { no.push(t.clone()) } }
+            let kin: Vec<str> = []
+            for t in no {
+                let under = b.below(t)
+                for u in x.t { if under.contains(u) && !kin.contains(u) { kin.push(u.clone()) } }
+            }
+            if kin.len() > 0 { return .Some(b.done(q, base.with("${x.n} uses ${join_and(first_n(kin, 10))}. ${x.about()}"), label, 1.0)) }
+            let uses = if x.t.len() > 0 { " It uses ${join_and(first_n(x.t, 10))}." } else { "" }
+            let text = if no.len() > 0 { "I have no record of ${x.n} using ${join_and(no)}.$uses" } else { "Yes, ${x.n} uses ${join_and(yes)}. ${x.about()}" }
+            return .Some(b.done(q, base.with(text), label, 1.0))
+        }
+        if area.len() > 0 {
+            let l: Vec<str> = []
+            let inside: Set<str> = Set.new()
+            for t in b.things[area[0]].list { inside.insert(b.data.topics[t].n.clone()) }
+            for t in x.t { if inside.contains(t) { l.push(t.clone()) } }
+            if l.len() > 0 { return .Some(b.done(q, base.with("${x.n} uses ${join_and(l)}."), label, 1.0)) }
+        }
+        return .Some(b.done(q, b.project(at, key, rest), label, 1.0))
+    }
+    if s.len() > 1 {
+        let either = b.hit(r#"\bor\b"#, key)
+        let l: Vec<u64> = []
+        for i in 0..b.data.projects.len() {
+            let n = 0u64
+            for t in skills { if b.data.projects[i].t.contains(t) { n += 1 } }
+            if n == skills.len() || (either && n > 0) { l.push(i) }
+        }
+        let n = join_and(skills)
+        let verb = if l.len() == 1 { "uses" } else { "use" }
+        let end = if either { " (at least one of them)." } else { " together." }
+        let text = if l.len() > 0 { "${many(l.len(), "project")} $verb $n$end${tail(l.len())}" } else { "I have no project recorded that uses $n together." }
+        let r = list_reply(if odd.len() > 0 { "I have nothing recorded about ${quoted(odd)}. $text" } else { text }, b.listed(b.by_fame(l), 8))
+        r.partial = odd.len() > 0
+        for t in first_n(skills, 3) { r.next.push("Which projects use $t?") }
+        return .Some(b.done(q, r, label, 1.0))
+    }
+    if s.len() > 0 { return .Some(b.done(q, b.skill(b.things[s[0]].at, key, rest), label, 1.0)) }
+    if area.len() > 0 {
+        let t = b.things[area[0]].clone()
+        let inside: Vec<str> = []
+        for i in t.list { inside.push(b.data.topics[i].n.clone()) }
+        if wants_course {
+            let l: Vec<u64> = []
+            for i in 0..b.data.courses.len() {
+                let x = b.data.courses[i]
+                if x.a == t.name || x.c.any({ n => inside.contains(n) }) { l.push(i) }
+            }
+            if l.len() > 0 { return .Some(b.done(q, list_reply("Courses and events I've done on ${std.text.lower(t.name)}:", b.course_items(l, 8)), label, 1.0)) }
+        }
+        if odd.is_empty() { return .Some(b.done(q, list_reply("${t.name}. The ones I've used most:", b.skill_items(b.most_used(inside), true)), label, 1.0)) }
+    }
+    .None
+}

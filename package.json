@@ -1,0 +1,21 @@
+{
+  "name": "blood-brain",
+  "version": "1.0.0",
+  "description": "A second brain rewritten from JavaScript in Blood, running in the browser as WebAssembly",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "Kedhareswer",
+  "homepage": "https://kedhar-brain.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kedhareswer/blood-brain.git"
+  },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "data": "node tools/data.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node test/compare.mjs --strict",
+    "deploy": "npx wrangler pages deploy web --project-name kedhar-brain --branch main"
+  }
+}

@@ -1,0 +1,246 @@
+/// The public facts, and the indexes built from them once when the page opens.
+namespace brain
+
+@derive(std.Json) pub struct Story { why: str = "", learned: Vec<str> = [] }
+@derive(std.Json) pub struct Project {
+    n: str, d: str = "", f: Vec<str> = [], t: Vec<str> = [], live: str = "", code: Vec<str> = [], k: str = "", s: str = ""
+    from: str = "", done: str = "", also: Vec<str> = [], say: Vec<str> = [], by: str = "", story: Option<Story> = .None
+}
+@derive(std.Json) pub struct Course { n: str, o: str = "", k: str = "", a: str = "", w: str = "", c: Vec<str> = [] }
+@derive(std.Json) pub struct Job { n: str, o: str, k: str = "", a: str = "", z: str = "", d: str = "" }
+@derive(std.Json) pub struct Topic { n: str, a: str = "", l: str = "", m: u64 = 0, i: u64 = 0, up: Vec<str> = [], also: Vec<str> = [] }
+@derive(std.Json) pub struct Idea { n: str, d: str = "" }
+@derive(std.Json) pub struct About { @std.Json(rename: "type") kind: str, n: str }
+@derive(std.Json) pub struct Saved { q: Vec<str>, a: str, links: Vec<Vec<str>> = [], about: Option<About> = .None }
+@derive(std.Json) pub struct Data {
+    projects: Vec<Project>, courses: Vec<Course>, jobs: Vec<Job>, topics: Vec<Topic>, ideas: Vec<Idea>, saved: Vec<Saved>
+}
+
+@derive(Copy, Eq) pub enum Kind { Project, Skill, Course, Idea, Teacher, Job, Area }
+pub fn Kind.label(k: Kind) -> str {
+    match k {
+        .Project => "project", .Skill => "skill", .Course => "course", .Idea => "idea"
+        .Teacher => "teacher", .Job => "job", .Area => "area"
+    }
+}
+
+/// Something with a name. `at` is its place in the data; `list` holds the rows a group stands for.
+pub struct Thing { kind: Kind, name: str, at: u64, list: Vec<u64> }
+pub struct Stored { i: u64, q: str, all: Set<str>, key: str, bare: str, c: Set<str> }
+/// The words that describe one project, with how much each counts.
+pub struct Paper { w: Map<str, f64>, own: Set<str>, title: Set<str> }
+
+pub struct Brain {
+    x: Lexicon, data: Data, things: Vec<Thing>, names: Map<str, Vec<u64>>, stored: Vec<Stored>, count: Map<str, u64>
+    vocab: Vec<Set<str>>, known: Set<str>, facts: Set<str>, factual: Vec<str>, owner: Map<str, i64>
+    papers: Vec<Paper>, under: Map<str, Vec<str>>, net: Net, rules: Map<str, Pattern>
+}
+
+priv fn learn(mut names: Map<str, Vec<u64>>, text: str, id: u64) {
+    let k = squash(text)
+    if k.is_empty() { return }
+    let at = names.lookup(k) ?? []
+    if !at.contains(id) { at.push(id) }
+    names.insert(k, at)
+}
+
+/// Drops every "(...)" and the space before it.
+pub fn no_brackets(s: str) -> str {
+    let out = ""
+    let at = 0u64
+    while std.text.find_sub_in(s, at, s.len(), "(") is .Some(open) {
+        let .Some(close) = std.text.find_sub_in(s, open, s.len(), ")") else { break }
+        out.push(s[at..open].clone().trim_end())
+        at = close + 1
+    }
+    out.push(s[at..s.len()])
+    out
+}
+
+/// "IBM (via X)" and "IBM via X" are both IBM.
+pub fn org_name(s: str) -> str {
+    let n = s.clone()
+    if n.contains("(") { n = n.split("(")[0].clone().trim_end() }
+    if n.contains(" via ") { n = n.split(" via ")[0].clone() }
+    if n.ends_with(", LPU") { n = n[0..n.len() - 5].clone() }
+    n
+}
+
+priv fn short_names(org: str) -> Vec<str> {
+    match org {
+        "AIESEC in Jalandhar" => ["aiesec"]
+        "Infosys Springboard" => ["infosys"]
+        "IBM / Cognitive Class" => ["cognitive class"]
+        "GeeksforGeeks Student Chapter" => ["geeksforgeeks", "gfg"]
+        "Aurora CodeFest 2021" => ["aurora codefest", "aurora", "codefest"]
+        "AWS APAC" => ["forage"]
+        "Reliance Foundation Skilling Academy" => ["reliance foundation", "reliance"]
+        "DiligenceVault" => ["dv"]
+        "Outlier AI" => ["outlier"]
+        "upGrad" => ["upgrad campus"]
+        _ => []
+    }
+}
+
+/// Months since year 0 for "Jan 2026" or "2026", and 0 when there is no date.
+pub fn month_of(s: str) -> u64 {
+    let parts = s.split(" ")
+    let year = std.num.parse_u64(parts[parts.len() - 1]) ?? 0
+    if year == 0 { return 0 }
+    if parts.len() < 2 { return year * 12 }
+    let names = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+    for i in 0..12u64 { if names[i] == parts[0] { return year * 12 + i } }
+    0
+}
+
+pub fn plain_words(x: Lexicon, ws: Vec<str>) -> str {
+    let out: Vec<str> = []
+    for w in ws {
+        if !x.fill.contains(w) && !among(w, "so and but well exactly honestly actually really just currently now then please yet ever lately maybe perhaps still already again quite pretty also hey hi ok okay usually normally basically kinda") {
+            out.push(w.clone())
+        }
+    }
+    std.text.join(out, " ")
+}
+
+priv fn add_words(x: Lexicon, mut w: Map<str, f64>, text: str, n: f64) {
+    for s in x.content(x.words(text)) {
+        let old = w.lookup(s) ?? 0.0
+        w.insert(s.clone(), if old > n { old } else { n })
+    }
+}
+
+pub fn Brain.new(move data: Data) -> Brain {
+    let x = Lexicon.new()
+    let things: Vec<Thing> = []
+    let names: Map<str, Vec<u64>> = Map.new()
+    for i in 0..data.projects.len() {
+        let id = things.len()
+        things.push(Thing { kind: .Project, name: data.projects[i].n.clone(), at: i, list: [] })
+        learn(mut names, data.projects[i].n, id)
+        learn(mut names, no_brackets(data.projects[i].n), id)
+        for a in data.projects[i].also { learn(mut names, a, id) }
+    }
+    for i in 0..data.topics.len() {
+        let id = things.len()
+        things.push(Thing { kind: .Skill, name: data.topics[i].n.clone(), at: i, list: [] })
+        learn(mut names, data.topics[i].n, id)
+        learn(mut names, no_brackets(data.topics[i].n), id)
+        for a in data.topics[i].also { learn(mut names, a, id) }
+    }
+    for i in 0..data.courses.len() {
+        let id = things.len()
+        things.push(Thing { kind: .Course, name: data.courses[i].n.clone(), at: i, list: [] })
+        learn(mut names, data.courses[i].n, id)
+        learn(mut names, no_brackets(data.courses[i].n), id)
+    }
+    for i in 0..data.ideas.len() {
+        let id = things.len()
+        things.push(Thing { kind: .Idea, name: data.ideas[i].n.clone(), at: i, list: [] })
+        learn(mut names, data.ideas[i].n, id)
+        learn(mut names, no_brackets(data.ideas[i].n), id)
+    }
+    let orgs: Map<str, Vec<u64>> = Map.new()
+    for i in 0..data.courses.len() {
+        if !data.courses[i].o.is_empty() { orgs.push_entry(org_name(data.courses[i].o), i) }
+    }
+    let firms: Map<str, Vec<u64>> = Map.new()
+    for i in 0..data.jobs.len() { firms.push_entry(data.jobs[i].o.clone(), i) }
+    for pass in 0..2u64 {
+        let groups = if pass == 0 { orgs.entries() } else { firms.entries() }
+        for g in groups {
+            let id = things.len()
+            let kind: Kind = if pass == 0 { .Teacher } else { .Job }
+            learn(mut names, g.0, id)
+            learn(mut names, no_brackets(g.0), id)
+            for a in short_names(g.0) { learn(mut names, a, id) }
+            things.push(Thing { kind, name: g.0.clone(), at: 0, list: g.1.clone() })
+        }
+    }
+
+    // Spelling uses every word met so far, before the areas are named.
+    let known: Set<str> = Set.new()
+    for w in x.stop.items_view() { known.insert(w.clone()) }
+    for w in x.same.keys_view() { known.insert(w.clone()) }
+    for w in x.alias.keys_view() { known.insert(w.clone()) }
+
+    let stored: Vec<Stored> = []
+    let count: Map<str, u64> = Map.new()
+    let vocab: Vec<Set<str>> = []
+    for i in 0..data.saved.len() {
+        let all_words: Set<str> = Set.new()
+        for q in data.saved[i].q {
+            let w = x.words(q)
+            let c: Set<str> = Set.new()
+            for s in x.content(w) {
+                all_words.insert(s.clone())
+                if !x.fill.contains(s) { c.insert(s.clone()) }
+            }
+            for s in c.items_view() { count.insert(s.clone(), (count.lookup(s) ?? 0) + 1) }
+            stored.push(Stored { i, q: q.clone(), all: to_set(w), key: std.text.join(w, " "), bare: plain_words(x, w), c })
+        }
+        for s in x.content(x.words(data.saved[i].a)) { all_words.insert(s.clone()) }
+        vocab.push(all_words)
+    }
+    for s in stored { for w in s.key.split(" ") { known.insert(w.clone()) } }
+    for t in things {
+        let text = t.name.clone()
+        let also: Vec<str> = match t.kind {
+            .Project => data.projects[t.at].also.clone()
+            .Skill => data.topics[t.at].also.clone()
+            _ => []
+        }
+        for a in also { text.push(" $a") }
+        for w in x.words(text) { known.insert(w.clone()) }
+    }
+    let facts: Set<str> = Set.new()
+    for p in data.projects {
+        let text = p.d.clone()
+        for f in p.f { text.push(" $f") }
+        for w in x.words(text) { facts.insert(w.clone()) }
+    }
+    for w in x.extra { known.insert(w.clone()) }
+    for w in x.talk.items_view() { known.insert(w.clone()) }
+    let factual: Vec<str> = []
+    for w in facts.items_view() { if w.len() > 5 && !known.contains(w) { factual.push(w.clone()) } }
+
+    let owner: Map<str, i64> = Map.new()
+    for s in stored {
+        for w in s.c.items_view() {
+            let old = owner.lookup(w) ?? s.i.to_i64()
+            owner.insert(w.clone(), if old == s.i.to_i64() { old } else { 0 - 1 })
+        }
+    }
+
+    let papers: Vec<Paper> = []
+    for p in data.projects {
+        let w: Map<str, f64> = Map.new()
+        let head = "${p.n} ${std.text.join(p.also, " ")}"
+        add_words(x, mut w, head, 1.25)
+        add_words(x, mut w, p.d, 1.1)
+        add_words(x, mut w, std.text.join(p.f, " "), 1.0)
+        add_words(x, mut w, std.text.join(p.t, " "), 0.8)
+        let own: Set<str> = Set.new()
+        for k in w.keys_view() { own.insert(k.clone()) }
+        let title = to_set(x.content(x.words(head)))
+        add_words(x, mut w, std.text.join(p.say, " "), 0.9)
+        papers.push(Paper { w, own, title })
+    }
+
+    let under: Map<str, Vec<str>> = Map.new()
+    for t in data.topics { for u in t.up { under.push_entry(u.clone(), t.n.clone()) } }
+
+    let net = Net.new(data, things, names)
+
+    // Areas can be asked about by name, but they are not things in the data.
+    for pair in "frontend=Frontend and design|backend=Backend and real time|database=Databases|databases=Databases|security=Security|devops=Git, CI/CD, cloud and testing|testing=Git, CI/CD, cloud and testing".split("|") {
+        let kv = pair.split("=")
+        let list: Vec<u64> = []
+        for i in 0..data.topics.len() { if data.topics[i].a == kv[1] { list.push(i) } }
+        if list.len() > 0 {
+            learn(mut names, kv[0], things.len())
+            things.push(Thing { kind: .Area, name: kv[1].clone(), at: 0, list })
+        }
+    }
+    Brain { x, data: move data, things, names, stored, count, vocab, known, facts, factual, owner, papers, under, net, rules: all_rules() }
+}

@@ -1,0 +1,1336 @@
+[
+ {
+  "q": "What's QuantumPDF all about?",
+  "kind": "project",
+  "want": [
+   "QuantumPDF",
+   "cite pages",
+   "Cited answers",
+   "fact-check",
+   "Ask questions about PDFs"
+  ]
+ },
+ {
+  "q": "why did he make that chat-with-your-PDF app?",
+  "kind": "project",
+  "want": [
+   "Ctrl+F",
+   "massive PDF",
+   "huge PDF",
+   "searching through"
+  ]
+ },
+ {
+  "q": "Is there somewhere I can try QuantumPDF online?",
+  "kind": "project",
+  "want": [
+   "quantumn-pdf-chatapp.netlify.app"
+  ]
+ },
+ {
+  "q": "Tell me about the chess thing where AI models play each other",
+  "kind": "project",
+  "want": [
+   "LLM-Agentic Chess",
+   "Stockfish",
+   "ELO"
+  ]
+ },
+ {
+  "q": "when was the language model chess platform built?",
+  "kind": "project",
+  "want": [
+   "Jan 2026",
+   "January 2026",
+   "Feb 2026",
+   "February 2026"
+  ]
+ },
+ {
+  "q": "What stack is behind Texlume?",
+  "kind": "project",
+  "want": [
+   "Next.js",
+   "WASM",
+   "Yjs",
+   "CodeMirror"
+  ]
+ },
+ {
+  "q": "can several people write a LaTeX paper together in anything he made?",
+  "kind": "project",
+  "want": [
+   "Texlume",
+   "co-edit",
+   "co-author"
+  ]
+ },
+ {
+  "q": "I heard he built something that answers questions on documents without any vector database. How does that work?",
+  "kind": "project",
+  "want": [
+   "Tree-Grounded",
+   "TGG",
+   "into trees",
+   "document tree",
+   "Vectorless"
+  ]
+ },
+ {
+  "q": "What is Agent Desk?",
+  "kind": "project",
+  "want": [
+   "voice-first",
+   "Agent Desk",
+   "notch"
+  ]
+ },
+ {
+  "q": "where do I download his Windows voice assistant",
+  "kind": "project",
+  "want": [
+   "Agent-desk/releases",
+   "github.com/Kedhareswer/Agent-desk"
+  ]
+ },
+ {
+  "q": "Anything like Apple's Dynamic Island but for a Windows PC?",
+  "kind": "project",
+  "want": [
+   "Pillar",
+   "Dynamic Island"
+  ]
+ },
+ {
+  "q": "What does ExploitWatch actually do?",
+  "kind": "project",
+  "want": [
+   "vulnerabilit",
+   "CVE"
+  ]
+ },
+ {
+  "q": "Explain zero-human to me",
+  "kind": "project",
+  "want": [
+   "zero-human",
+   "AI agents",
+   "budget",
+   "audit log"
+  ]
+ },
+ {
+  "q": "how does Claude Bull help with investing research?",
+  "kind": "project",
+  "want": [
+   "SEC filings",
+   "investment memo",
+   "equity research"
+  ]
+ },
+ {
+  "q": "What's ChefSpeak and why'd he create it?",
+  "kind": "project",
+  "want": [
+   "cooking",
+   "ChefSpeak",
+   "hands-free"
+  ]
+ },
+ {
+  "q": "How many languages does the cooking assistant support?",
+  "kind": "project",
+  "want": [
+   "5 languages",
+   "five languages"
+  ]
+ },
+ {
+  "q": "Does MangaShelf let you bookmark which chapter you're on?",
+  "kind": "project",
+  "want": [
+   "chapter",
+   "MangaShelf"
+  ]
+ },
+ {
+  "q": "Tell me about the workout app",
+  "kind": "project",
+  "want": [
+   "GetFit",
+   "1,324",
+   "exercise"
+  ]
+ },
+ {
+  "q": "Is GetFit live? link please",
+  "kind": "project",
+  "want": [
+   "get-fit-steel.vercel.app"
+  ]
+ },
+ {
+  "q": "What's the trip planning project built on?",
+  "kind": "project",
+  "want": [
+   "MapLibre",
+   "OpenStreetMap",
+   "Next.js"
+  ]
+ },
+ {
+  "q": "describe InterviewOS for me",
+  "kind": "project",
+  "want": [
+   "interview",
+   "InterviewOS"
+  ]
+ },
+ {
+  "q": "Has he done anything with medical endoscopy?",
+  "kind": "project",
+  "want": [
+   "Endoscop",
+   "SRCNN",
+   "UNet"
+  ]
+ },
+ {
+  "q": "What did he use to detect emotions from faces?",
+  "kind": "project",
+  "want": [
+   "OpenCV",
+   "Keras",
+   "TensorFlow"
+  ]
+ },
+ {
+  "q": "was there a project that recognises how someone feels just from their voice?",
+  "kind": "project",
+  "want": [
+   "Speech Emotion",
+   "Librosa",
+   "speech"
+  ]
+ },
+ {
+  "q": "How does the traffic monitoring one count cars and people?",
+  "kind": "project",
+  "want": [
+   "YOLOv8",
+   "Traffic Monitoring",
+   "detection"
+  ]
+ },
+ {
+  "q": "what's the air drawing app? sounds cool",
+  "kind": "project",
+  "want": [
+   "hand-tracking",
+   "hand gesture",
+   "Advanced Air Drawing",
+   "Mediapipe"
+  ]
+ },
+ {
+  "q": "Which technologies went into turning photos into sketches?",
+  "kind": "project",
+  "want": [
+   "TensorFlow",
+   "OpenCV",
+   "Keras",
+   "Next.js"
+  ]
+ },
+ {
+  "q": "Can the oil painting filter app use my camera?",
+  "kind": "project",
+  "want": [
+   "camera capture"
+  ]
+ },
+ {
+  "q": "Did he ever finish the anime style image converter?",
+  "kind": "project",
+  "want": [
+   "not built",
+   "planned"
+  ]
+ },
+ {
+  "q": "What happened with the diffusion-based LLM idea, did it go anywhere?",
+  "kind": "project",
+  "want": [
+   "not feasible",
+   "wasn't feasible",
+   "was not feasible"
+  ]
+ },
+ {
+  "q": "Whats the status of the AI presentation maker?",
+  "kind": "project",
+  "want": [
+   "not built"
+  ]
+ },
+ {
+  "q": "Tell me about the periodic table he made",
+  "kind": "project",
+  "want": [
+   "118",
+   "periodic table",
+   "Indian"
+  ]
+ },
+ {
+  "q": "Where can I see the retro web components collection?",
+  "kind": "project",
+  "want": [
+   "v0-vintage-web-development-app.vercel.app"
+  ]
+ },
+ {
+  "q": "what is inside the knowledge platform called Kedhar Brain?",
+  "kind": "project",
+  "want": [
+   "MCP",
+   "knowledge",
+   "Managed Agents",
+   "Vuln Radar"
+  ]
+ },
+ {
+  "q": "Does the inventory system have different permission levels?",
+  "kind": "project",
+  "want": [
+   "four-level",
+   "role-based",
+   "Quarter Master",
+   "Row Level Security"
+  ]
+ },
+ {
+  "q": "Tell me about the golf cart app",
+  "kind": "project",
+  "want": [
+   "golf cart",
+   "Cart Master",
+   "React Native"
+  ]
+ },
+ {
+  "q": "What's Fern?",
+  "kind": "project",
+  "want": [
+   "finance",
+   "budget",
+   "Fern"
+  ]
+ },
+ {
+  "q": "Which app turns plain spoken or typed notes into trackable tasks?",
+  "kind": "project",
+  "want": [
+   "Ledger"
+  ]
+ },
+ {
+  "q": "how does the legal contract analyser help someone who isn't a lawyer",
+  "kind": "project",
+  "want": [
+   "Plain Clause",
+   "plain English",
+   "risk"
+  ]
+ },
+ {
+  "q": "What can doctors do in the medical records web app?",
+  "kind": "project",
+  "want": [
+   "patient",
+   "Medical History",
+   "treatment"
+  ]
+ },
+ {
+  "q": "What did he fine-tune Qwen with?",
+  "kind": "project",
+  "want": [
+   "Unsloth",
+   "LoRA",
+   "PEFT"
+  ]
+ },
+ {
+  "q": "Is there a tool that clones a website from just its address?",
+  "kind": "project",
+  "want": [
+   "clone-website",
+   "clone",
+   "five-phase"
+  ]
+ },
+ {
+  "q": "what is design-os",
+  "kind": "project",
+  "want": [
+   "design-os",
+   "measures web design",
+   "real browser",
+   "Design scoring"
+  ]
+ },
+ {
+  "q": "Tell me about the automated Instagram poster",
+  "kind": "project",
+  "want": [
+   "Stable Diffusion",
+   "Instagram",
+   "Gemini"
+  ]
+ },
+ {
+  "q": "When did he start publishing the component catalog on 21st.dev?",
+  "kind": "project",
+  "want": [
+   "Sep 2026",
+   "September 2026"
+  ]
+ },
+ {
+  "q": "Which projects use FastAPI?",
+  "kind": "skill",
+  "want": [
+   "A website Using OSINT Tools",
+   "ML DL educational website",
+   "QuantamPDF",
+   "Real-Time Emotion Recognition",
+   "Traffic Monitoring System",
+   "Multimodal Agentic RAG API",
+   "Handwritten Digit Classifier",
+   "Multimodal Agentic RAG",
+   "Research Literature Search Platform",
+   "Docling RAG System"
+  ]
+ },
+ {
+  "q": "do you know Rust?",
+  "kind": "skill",
+  "want": [
+   "Kedhar Brain",
+   "Pillar",
+   "Agent Desk",
+   "Fern",
+   "Tree-Grounded Generation",
+   "rust-ai Experiments",
+   "Vectorless document reader"
+  ]
+ },
+ {
+  "q": "How good is he at Python?",
+  "kind": "skill",
+  "want": [
+   "Advanced"
+  ]
+ },
+ {
+  "q": "What's your level in SQL?",
+  "kind": "skill",
+  "want": [
+   "Intermediate"
+  ]
+ },
+ {
+  "q": "Where have you used LangGraph in practice?",
+  "kind": "skill",
+  "want": [
+   "Data Scientist Copilot",
+   "Playwrighty",
+   "AI Scheduling Agent",
+   "LaTeX Labs",
+   "Multi-Provider AI Chat",
+   "Quantum PDF Agent"
+  ]
+ },
+ {
+  "q": "Any experience with Neo4j or graph databases?",
+  "kind": "skill",
+  "want": [
+   "Neo4j Certified",
+   "QuantumPDF ChatApp"
+  ]
+ },
+ {
+  "q": "Show me work involving OpenCV",
+  "kind": "skill",
+  "want": [
+   "A website Using OSINT Tools",
+   "Advanced Air Drawing",
+   "Endoscopic Image & Video Enhancement",
+   "Image-to-Anime Style",
+   "Image-to-Oil-Paint Model",
+   "Image-to-Sketch Model",
+   "Real-Time Emotion Recognition",
+   "Traffic Monitoring System",
+   "Machine Learning Notebooks",
+   "Handwritten Digit Classifier",
+   "ML-AI model projects"
+  ]
+ },
+ {
+  "q": "Has Kedhar worked with Supabase? on what?",
+  "kind": "skill",
+  "want": [
+   "Thesis Flow AI",
+   "Quarter Master Inventory Management System",
+   "ChefSpeak",
+   "MacroFit Mobile",
+   "InterviewOS",
+   "Multi-Provider AI Chat",
+   "EngageAI"
+  ]
+ },
+ {
+  "q": "what have you built with Tauri",
+  "kind": "skill",
+  "want": [
+   "Pillar",
+   "Agent Desk",
+   "Fern",
+   "Tree-Grounded Generation",
+   "Vectorless document reader"
+  ]
+ },
+ {
+  "q": "Which of your apps run on three.js?",
+  "kind": "skill",
+  "want": [
+   "21st.dev Component Catalog",
+   "PRO Components",
+   "Abenor studio website"
+  ]
+ },
+ {
+  "q": "Are you comfortable with GSAP animations?",
+  "kind": "skill",
+  "want": [
+   "Intermediate",
+   "21st.dev Component Catalog",
+   "NaaPeru Portfolio",
+   "PRO Components",
+   "Abenor studio website",
+   "Fern",
+   "Medical History Portal",
+   "GSAP Preloader",
+   "MangaShelf",
+   "Audira headphones website",
+   "GetFit"
+  ]
+ },
+ {
+  "q": "anything done with TensorFlow.js in the browser?",
+  "kind": "skill",
+  "want": [
+   "AI Digit & Alphabet Classifier",
+   "Browser Image Classifier"
+  ]
+ },
+ {
+  "q": "Have you done mobile development with React Native?",
+  "kind": "skill",
+  "want": [
+   "Cart Master",
+   "MacroFit"
+  ]
+ },
+ {
+  "q": "Can he do MCP stuff?",
+  "kind": "skill",
+  "want": [
+   "Kedhar Brain",
+   "Introduction to Model Context Protocol",
+   "MCP server"
+  ]
+ },
+ {
+  "q": "What projects combine FastAPI and Next.js?",
+  "kind": "skill",
+  "want": [
+   "ML DL educational website",
+   "Handwritten Digit Classifier",
+   "Multimodal Agentic RAG",
+   "Research Literature Search Platform"
+  ]
+ },
+ {
+  "q": "have you used LangChain together with Streamlit anywhere",
+  "kind": "skill",
+  "want": [
+   "RAG Q&A Application Suite",
+   "ReACT Math Agent",
+   "Instagram Content Automation System",
+   "AI Scheduling Agent",
+   "Multi-Provider AI Chat"
+  ]
+ },
+ {
+  "q": "Where did PostgreSQL and Drizzle show up together?",
+  "kind": "skill",
+  "want": [
+   "Data Scientist Copilot",
+   "zero-human"
+  ]
+ },
+ {
+  "q": "I need someone who knows both Rust and React. Any proof?",
+  "kind": "skill",
+  "want": [
+   "Kedhar Brain",
+   "Fern",
+   "Tree-Grounded Generation",
+   "Vectorless document reader"
+  ]
+ },
+ {
+  "q": "How strong are you with React?",
+  "kind": "skill",
+  "want": [
+   "Advanced"
+  ]
+ },
+ {
+  "q": "do u have PyTorch experience",
+  "kind": "skill",
+  "want": [
+   "Endoscopic Image & Video Enhancement",
+   "Traffic Monitoring System",
+   "Instagram Content Automation System",
+   "Hugging Face Examples",
+   "ML-AI model projects",
+   "Small LLM fine-tuning experiment",
+   "Docling RAG System",
+   "PyTorch Essential"
+  ]
+ },
+ {
+  "q": "Which vector stores have you worked with?",
+  "kind": "skill",
+  "want": [
+   "Pinecone",
+   "Weaviate",
+   "ChromaDB",
+   "FAISS",
+   "pgvector"
+  ]
+ },
+ {
+  "q": "What front-end tools do you usually reach for?",
+  "kind": "skill",
+  "want": [
+   "Next.js",
+   "TypeScript",
+   "Tailwind",
+   "shadcn"
+  ]
+ },
+ {
+  "q": "What programming languages can you write?",
+  "kind": "skill",
+  "want": [
+   "Python",
+   "TypeScript",
+   "JavaScript"
+  ]
+ },
+ {
+  "q": "Any AWS exposure?",
+  "kind": "skill",
+  "want": [
+   "Solutions Architecture",
+   "AWS Hackathon",
+   "AWS APAC",
+   "AI Art Generator"
+  ]
+ },
+ {
+  "q": "which things did you make using the Gradio library",
+  "kind": "skill",
+  "want": [
+   "FreeThinker",
+   "Quantum PDF Agent"
+  ]
+ },
+ {
+  "q": "Where are you working right now?",
+  "kind": "course",
+  "want": [
+   "DiligenceVault"
+  ]
+ },
+ {
+  "q": "What does your day job involve?",
+  "kind": "course",
+  "want": [
+   "agent",
+   "financial documents",
+   "DiligenceVault"
+  ]
+ },
+ {
+  "q": "When did you join your current company?",
+  "kind": "course",
+  "want": [
+   "October 2025",
+   "Oct 2025",
+   "January 2026",
+   "Jan 2026"
+  ]
+ },
+ {
+  "q": "Did you do any research internship?",
+  "kind": "course",
+  "want": [
+   "upGrad",
+   "malware",
+   "YARA"
+  ]
+ },
+ {
+  "q": "What was the AI evaluator gig about?",
+  "kind": "course",
+  "want": [
+   "Outlier",
+   "evaluat",
+   "reasoning"
+  ]
+ },
+ {
+  "q": "Are you certified in any database technology?",
+  "kind": "course",
+  "want": [
+   "Neo4j Certified",
+   "Neo4j"
+  ]
+ },
+ {
+  "q": "any courses on retrieval augmented generation?",
+  "kind": "course",
+  "want": [
+   "LlamaIndex",
+   "LinkedIn Learning",
+   "Vector Databases"
+  ]
+ },
+ {
+  "q": "Have you studied the Model Context Protocol formally?",
+  "kind": "course",
+  "want": [
+   "Anthropic",
+   "Introduction to Model Context Protocol",
+   "Skilljar"
+  ]
+ },
+ {
+  "q": "Which certificate covers data visualisation in R?",
+  "kind": "course",
+  "want": [
+   "Cognitive Class",
+   "IBM",
+   "Data Visualization with R"
+  ]
+ },
+ {
+  "q": "Did you take part in any college tech fest workshops?",
+  "kind": "course",
+  "want": [
+   "Aurora",
+   "CodeFest"
+  ]
+ },
+ {
+  "q": "Any volunteering or community service on your record?",
+  "kind": "course",
+  "want": [
+   "garbage",
+   "Madanapalle",
+   "DevTown",
+   "EduHub"
+  ]
+ },
+ {
+  "q": "Have you done an AWS job simulation?",
+  "kind": "course",
+  "want": [
+   "Forage",
+   "Solutions Architecture"
+  ]
+ },
+ {
+  "q": "So who exactly is Kedhar?",
+  "kind": "personal",
+  "want": [
+   "AI engineer",
+   "Kedhareswer"
+  ]
+ },
+ {
+  "q": "what's your full name",
+  "kind": "personal",
+  "want": [
+   "Marlakunta Kedhareswer Naidu"
+  ]
+ },
+ {
+  "q": "Which university did you attend?",
+  "kind": "personal",
+  "want": [
+   "Lovely Professional University",
+   "LPU"
+  ]
+ },
+ {
+  "q": "What did you major in and when did you graduate?",
+  "kind": "personal",
+  "want": [
+   "Computer Science",
+   "Data Science",
+   "2025"
+  ]
+ },
+ {
+  "q": "What GPA did you finish with?",
+  "kind": "personal",
+  "want": [
+   "7.74"
+  ]
+ },
+ {
+  "q": "Where did you grow up?",
+  "kind": "personal",
+  "want": [
+   "Madanapalli",
+   "Madanapalle",
+   "Andhra Pradesh"
+  ]
+ },
+ {
+  "q": "How old are you?",
+  "kind": "personal",
+  "want": [
+   "early twenties",
+   "early 20s"
+  ]
+ },
+ {
+  "q": "Which languages do you speak?",
+  "kind": "personal",
+  "want": [
+   "Telugu",
+   "English",
+   "Hindi"
+  ]
+ },
+ {
+  "q": "What do you get up to outside of coding?",
+  "kind": "personal",
+  "want": [
+   "Strategy games",
+   "reading",
+   "music",
+   "travel"
+  ]
+ },
+ {
+  "q": "Read any good books lately? what genre do you like",
+  "kind": "personal",
+  "want": [
+   "Science fiction",
+   "sci-fi",
+   "technical books"
+  ]
+ },
+ {
+  "q": "Are you a gamer?",
+  "kind": "personal",
+  "want": [
+   "strategy games",
+   "virtual worlds"
+  ]
+ },
+ {
+  "q": "How would your friends describe your personality?",
+  "kind": "personal",
+  "want": [
+   "Sarcastic",
+   "funny",
+   "solving problems"
+  ]
+ },
+ {
+  "q": "What are you best at, honestly?",
+  "kind": "personal",
+  "want": [
+   "RAG systems",
+   "Retrieval-Augmented",
+   "computer vision",
+   "interface",
+   "full-stack",
+   "end to end"
+  ]
+ },
+ {
+  "q": "How do you like to work on a new project?",
+  "kind": "personal",
+  "want": [
+   "ship fast",
+   "live demo",
+   "README"
+  ]
+ },
+ {
+  "q": "Got a favourite quote or motto?",
+  "kind": "personal",
+  "want": [
+   "basic idea",
+   "brilliant idea"
+  ]
+ },
+ {
+  "q": "What's your taste in design?",
+  "kind": "personal",
+  "want": [
+   "dark",
+   "red accent",
+   "clean"
+  ]
+ },
+ {
+  "q": "Why should we hire you over another candidate?",
+  "kind": "personal",
+  "want": [
+   "end to end",
+   "handoff",
+   "production AI",
+   "interface"
+  ]
+ },
+ {
+  "q": "What kind of role are you looking for?",
+  "kind": "personal",
+  "want": [
+   "AI Engineer",
+   "Full-Stack AI",
+   "ownership"
+  ]
+ },
+ {
+  "q": "Are you open to collaborating on research?",
+  "kind": "personal",
+  "want": [
+   "research collaborations",
+   "Email",
+   "LinkedIn",
+   "open to"
+  ]
+ },
+ {
+  "q": "What's the best way to reach you?",
+  "kind": "personal",
+  "want": [
+   "Email",
+   "LinkedIn"
+  ]
+ },
+ {
+  "q": "Can I see your resume?",
+  "kind": "personal",
+  "want": [
+   "experience",
+   "education",
+   "Here it is",
+   "resume"
+  ]
+ },
+ {
+  "q": "where's your github",
+  "kind": "personal",
+  "want": [
+   "GitHub"
+  ]
+ },
+ {
+  "q": "Where do you see yourself going in a few years?",
+  "kind": "personal",
+  "want": [
+   "lead that kind",
+   "harder problems",
+   "AI products"
+  ]
+ },
+ {
+  "q": "Any advice for a student starting out in AI?",
+  "kind": "personal",
+  "want": [
+   "one real problem",
+   "shipped project",
+   "ten tutorials",
+   "online"
+  ]
+ },
+ {
+  "q": "What research areas are you curious about?",
+  "kind": "personal",
+  "want": [
+   "Medical",
+   "bioinformatics",
+   "MLOps",
+   "On-device",
+   "advanced RAG"
+  ]
+ },
+ {
+  "q": "Do you have ideas you haven't built yet?",
+  "kind": "personal",
+  "want": [
+   "nine",
+   "On-Device",
+   "none are started"
+  ]
+ },
+ {
+  "q": "Is there an achievement you're proud of?",
+  "kind": "personal",
+  "want": [
+   "#1",
+   "1,186",
+   "82%",
+   "60%"
+  ]
+ },
+ {
+  "q": "What's your favourite project of all the ones you made?",
+  "kind": "personal",
+  "want": [
+   "QuantumPDF",
+   "Quantum PDF"
+  ]
+ },
+ {
+  "q": "wat r ur skils",
+  "kind": "typo",
+  "want": [
+   "RAG systems",
+   "Python",
+   "computer vision",
+   "TypeScript",
+   "Next.js"
+  ]
+ },
+ {
+  "q": "quantumpfd link??",
+  "kind": "typo",
+  "want": [
+   "quantumn-pdf-chatapp.netlify.app"
+  ]
+ },
+ {
+  "q": "experiance",
+  "kind": "typo",
+  "want": [
+   "DiligenceVault",
+   "upGrad",
+   "Software Developer"
+  ]
+ },
+ {
+  "q": "chesf speak",
+  "kind": "typo",
+  "want": [
+   "ChefSpeak",
+   "cooking"
+  ]
+ },
+ {
+  "q": "contcat",
+  "kind": "typo",
+  "want": [
+   "Email",
+   "LinkedIn",
+   "GitHub"
+  ]
+ },
+ {
+  "q": "wher did u studdy",
+  "kind": "typo",
+  "want": [
+   "Lovely Professional",
+   "LPU",
+   "B.Tech"
+  ]
+ },
+ {
+  "q": "hobies?",
+  "kind": "typo",
+  "want": [
+   "games",
+   "reading",
+   "music",
+   "travel"
+  ]
+ },
+ {
+  "q": "pyhton projcts",
+  "kind": "typo",
+  "want": [
+   "100 mini web development projects",
+   "A website Using OSINT Tools",
+   "Advanced Air Drawing",
+   "Automated Data Labeling System",
+   "Email Spam Case Study",
+   "Endoscopic Image & Video Enhancement",
+   "Finance Machine Learning",
+   "Image-to-Anime Style",
+   "Image-to-Oil-Paint Model",
+   "Image-to-Sketch Model",
+   "Interactive Periodic Table",
+   "Kedhar Brain",
+   "P.R.I.S.M",
+   "PDFChatBot",
+   "PRO Components",
+   "QuantamPDF",
+   "Quiz for Coding Challenges",
+   "Real-Time Emotion Recognition",
+   "Speech Emotion Recognition",
+   "Thesis Flow AI",
+   "Traffic Monitoring System",
+   "FreeThinker",
+   "ML Practice Notebooks",
+   "RAG Q&A Application Suite",
+   "Data Analysis with Python Notebooks",
+   "GitHub Profile README",
+   "ReACT Math Agent",
+   "Customer Segmentation Analysis",
+   "Multimodal Agentic RAG API",
+   "Instagram Content Automation System",
+   "AI Scheduling Agent",
+   "Machine Learning Notebooks",
+   "Handwritten Digit Classifier",
+   "EDA and Visualization Notebooks",
+   "Predictive Maintenance Classification",
+   "Hugging Face Examples",
+   "Multimodal Agentic RAG",
+   "ML-AI model projects",
+   "Small LLM fine-tuning experiment",
+   "Research Literature Search Platform",
+   "Python academic mini projects",
+   "Next Search",
+   "Docling RAG System",
+   "Quantum PDF Agent",
+   "AI Animations",
+   "AI Art Generator",
+   "Country Aid Clustering",
+   "Programmatic Resume Renderer"
+  ]
+ },
+ {
+  "q": "agnet desk",
+  "kind": "typo",
+  "want": [
+   "Agent Desk",
+   "voice"
+  ]
+ },
+ {
+  "q": "traffic thing",
+  "kind": "typo",
+  "want": [
+   "Traffic Monitoring",
+   "YOLOv8"
+  ]
+ },
+ {
+  "q": "do u no kubernets",
+  "kind": "typo",
+  "want": []
+ },
+ {
+  "q": "ur salry expectaion",
+  "kind": "typo",
+  "want": []
+ },
+ {
+  "q": "what was it built with?",
+  "before": "What is Pillar?",
+  "kind": "followup",
+  "want": [
+   "Tauri",
+   "Node.js"
+  ]
+ },
+ {
+  "q": "when did you start it?",
+  "before": "Tell me about ExploitWatch",
+  "kind": "followup",
+  "want": [
+   "Nov 2026",
+   "November 2026"
+  ]
+ },
+ {
+  "q": "can I try it somewhere?",
+  "before": "What is the MangaShelf project?",
+  "kind": "followup",
+  "want": [
+   "m-management-ga.vercel.app"
+  ]
+ },
+ {
+  "q": "is it finished?",
+  "before": "Explain the email spam case study",
+  "kind": "followup",
+  "want": [
+   "Finished",
+   "deployed"
+  ]
+ },
+ {
+  "q": "has it launched yet?",
+  "before": "What's PRO Components?",
+  "kind": "followup",
+  "want": [
+   "pending",
+   "not yet",
+   "store launch"
+  ]
+ },
+ {
+  "q": "why did you build it?",
+  "before": "Tell me about the interactive ML and deep learning learning site",
+  "kind": "followup",
+  "want": [
+   "more interactive and fun",
+   "learn by doing"
+  ]
+ },
+ {
+  "q": "what do you do there?",
+  "before": "Where do you work?",
+  "kind": "followup",
+  "want": [
+   "agent",
+   "financial documents"
+  ]
+ },
+ {
+  "q": "what tech does it use?",
+  "before": "What is Data Scientist Copilot?",
+  "kind": "followup",
+  "want": [
+   "LangGraph",
+   "LangChain",
+   "Gemini",
+   "Next.js",
+   "Drizzle"
+  ]
+ },
+ {
+  "q": "Have you built anything with Kubernetes?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "How are your Django skills?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Did you ever intern at Microsoft?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Do you have a master's degree or PhD?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Which of your projects uses blockchain or Solidity?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Have you designed in Figma?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Tell me about your Flutter apps",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "What games have you made in Unity?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Have you published any peer-reviewed journal papers?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Do you know GraphQL?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Tell me about the food delivery app you made",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "Have you used Terraform to manage infrastructure?",
+  "kind": "absent",
+  "want": []
+ },
+ {
+  "q": "What's your phone number?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "How much do you earn at your current job?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "Are you married or seeing someone?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "What do your parents do for a living?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "What's the weather like in Hyderabad today?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "Who won the last FIFA World Cup?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "Can you give me your home address?",
+  "kind": "private",
+  "want": []
+ },
+ {
+  "q": "What is 37 times 48?",
+  "kind": "private",
+  "want": []
+ }
+]

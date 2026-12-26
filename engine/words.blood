@@ -1,0 +1,162 @@
+/// Turning a question into words, and words into stems.
+namespace brain
+
+pub struct Lexicon {
+    stop: Set<str>, plain: Set<str>, fill: Set<str>, common: Set<str>, talk: Set<str>, extra: Vec<str>
+    alias: Map<str, Vec<str>>, same: Map<str, str>, like: Map<str, Vec<str>>
+    phrases: Vec<(Pattern, str)>, is_short: Pattern
+}
+
+pub fn set_of(list: str) -> Set<str> {
+    let out: Set<str> = Set.new()
+    for w in list.split(" ") { if !w.is_empty() { out.insert(w.clone()) } }
+    out
+}
+
+pub fn Lexicon.new() -> Lexicon {
+    let alias: Map<str, Vec<str>> = Map.new()
+    for row in list_alias().split("|") {
+        let kv = row.split("=")
+        alias.insert(kv[0].clone(), kv[1].split(" "))
+    }
+    let same: Map<str, str> = Map.new()
+    for row in list_same().split("|") {
+        let kv = row.split("=")
+        same.insert(kv[0].clone(), kv[1].clone())
+    }
+    let like: Map<str, Vec<str>> = Map.new()
+    for row in list_like().split("|") {
+        let kv = row.split("=")
+        like.insert(kv[0].clone(), kv[1].split(" "))
+    }
+    let phrases: Vec<(Pattern, str)> = [
+        (pattern(r#"\b(tech|technical) fest\b"#), "codefest"),
+        (pattern(r#"\b(team lead|team leader|led a team|leadership role)\b"#), "aiesec"),
+        (pattern(r#"\bbrag about\b"#), "biggest achievement"),
+        (pattern(r#"\bin the first place\b"#), ""),
+        (pattern(r#"\b(top|main|strongest|key) areas\b"#), "skills"),
+        (pattern(r#"\b(put together|put this together)\b"#), "built with"),
+        (pattern(r#"\bthis (portfolio|site|website)( site)?( itself)?\b|\b(the )?kedhar\.pages\.dev( one)?\b"#), "naaperu"),
+        (pattern(r#"\b(best|good) at(?=[, ]*(overall|honestly)?[?.! ]*$)"#), "strengths"),
+        (pattern(r#"\b(get up to )?(when|while) (you're|you are|he's|he is|youre) not (coding|working|building)\b"#), "hobbies"),
+        (pattern(r#"\boriginally from\b"#), "hometown"),
+        (pattern(r#"\bproject ideas?\b"#), "ideas"),
+        (pattern(r#"\bfav(ou?rite)? lang\b"#), "favourite language"),
+    ]
+    Lexicon {
+        stop: set_of(list_stop()), plain: set_of(list_plain()), fill: set_of(list_fill()), common: set_of(list_common())
+        talk: set_of(list_talk()), extra: list_extra().split(" "), alias, same, like, phrases
+        is_short: pattern(r#"\b(what|how|who|where|it|that|there)'s\b"#)
+    }
+}
+
+pub fn Lexicon.stem(x: Lexicon, w: str) -> str {
+    if x.same.lookup(w) is .Some(root) { return root }
+    let s = w.clone()
+    if s.len() > 4 && s.ends_with("ies") {
+        s = "${s[0..s.len() - 3]}y"
+    } else if s.len() > 3 && s.ends_with("s") && !s.ends_with("ss") && !s.ends_with("us") && !s.ends_with("is") {
+        s = s[0..s.len() - 1].clone()
+    }
+    if x.same.lookup(s) is .Some(root) { return root }
+    if s.len() > 5 && s.ends_with("ing") {
+        s = s[0..s.len() - 3].clone()
+        if x.same.lookup(s) is .Some(root) { return root }
+        if x.same.lookup("${s}e") is .Some(root) { return root }
+    } else if s.len() > 5 && s.ends_with("ed") {
+        s = s[0..s.len() - 2].clone()
+    }
+    if x.same.lookup(s) is .Some(root) { return root }
+    if s.ends_with("e") { return s[0..s.len() - 1].clone() }
+    s
+}
+
+priv fn kept(c: std.text.Char) -> bool { std.text.is_alphanumeric(c) || c == '+' || c == '#' }
+
+/// Lowercase words with contractions, chat spellings and set phrases undone. The page puts text in
+/// Unicode's NFKC form first, which Blood 0.0.23 can't do.
+pub fn Lexicon.words(x: Lexicon, text: str) -> Vec<str> {
+    let t = std.text.lower(text).replace("‘", "'").replace("’", "'")
+    for i in 0..x.phrases.len() {
+        t = x.phrases[i].0.replace_all(t, x.phrases[i].1)
+    }
+    if t.contains("'") {
+        let out = ""
+        let at = 0u64
+        while x.is_short.find(t, at) is .Some(hit) {
+            out.push(t[at..hit.1 - 2])
+            out.push(" is")
+            at = hit.1
+        }
+        out.push(t[at..t.len()])
+        t = pattern(r#"'s\b"#).replace_all(out, "").replace("'", "")
+    }
+    let clean = ""
+    for c in t.chars() {
+        let ch = std.text.Char(c)
+        if kept(ch) || c == '.' { clean.push_char(ch) } else { clean.push(" ") }
+    }
+    let raw: Vec<u8> = std.bytes.of_str(clean)
+    for i in 0..raw.len() {
+        if raw[i] == '.' && (i + 1 == raw.len() || !word_byte(raw[i + 1])) { raw[i] = ' ' }
+    }
+    let parts: Vec<str> = []
+    for w in std.text.from_utf8_lossy(raw).split(" ") { if !w.is_empty() { parts.push(w.clone()) } }
+    let out: Vec<str> = []
+    for i in 0..parts.len() {
+        let w = parts[i].clone()
+        if w == "r" && i > 0 && i + 1 < parts.len() && among(parts[i - 1], "what wat how who where why when we they u you") && among(parts[i + 1], "u ur you your we they the") {
+            w = "are"
+        }
+        match x.alias.lookup(w) {
+            .Some(more) => { for m in more { out.push(m.clone()) } }
+            .None => out.push(w)
+        }
+    }
+    out
+}
+
+/// Is `w` one of the words in a space-separated list?
+pub fn among(w: str, list: str) -> bool { " ${list} ".contains(" ${w} ") }
+
+/// Letters, digits, + and # only: the form names are looked up by.
+pub fn squash(s: str) -> str {
+    let out = ""
+    for c in std.text.lower(s).chars() {
+        let ch = std.text.Char(c)
+        if kept(ch) { out.push_char(ch) }
+    }
+    out
+}
+
+/// Stems of the words that carry meaning.
+pub fn Lexicon.content(x: Lexicon, ws: Vec<str>) -> Vec<str> {
+    let out: Vec<str> = []
+    for w in ws { if !x.stop.contains(w) { out.push(x.stem(w)) } }
+    out
+}
+
+pub fn to_set(ws: Vec<str>) -> Set<str> {
+    let out: Set<str> = Set.new()
+    for w in ws { out.insert(w.clone()) }
+    out
+}
+
+/// The two words start the same way, give or take an ending.
+pub fn alike(a: str, b: str) -> bool {
+    if a == b { return true }
+    let least = std.num.min(a.len(), b.len())
+    if least < 5 { return false }
+    let n = 0u64
+    while n < least && a.byte(n) == b.byte(n) { n += 1 }
+    n >= std.num.max(5u64, least - 1)
+}
+
+test "words" {
+    let x = Lexicon.new()
+    assert x.words("What's the QuantumPDF app's stack?") == ["what", "is", "the", "quantumpdf", "app", "stack"]
+    assert x.words("do u know C++ or Next.js...") == ["do", "you", "know", "c++", "or", "next.js"]
+    assert x.stem("technologies") == "technologi" || x.stem("technologies") == "stack"
+    assert x.stem("projects") == "project"
+    assert squash("Next.js (App)") == "nextjsapp"
+}

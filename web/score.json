@@ -1,0 +1,26 @@
+{
+  "questions": 750,
+  "sameAnswer": 750,
+  "blood": {
+    "right": 727,
+    "wrong": 3,
+    "unsure": 20,
+    "ms": {
+      "all": 698,
+      "median": 0.74,
+      "p95": 2.36
+    },
+    "gzip": 281502
+  },
+  "js": {
+    "right": 727,
+    "wrong": 3,
+    "unsure": 20,
+    "ms": {
+      "all": 1462,
+      "median": 0.95,
+      "p95": 7.5
+    },
+    "gzip": 18913
+  }
+}

@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood Brain</title>
+<meta name="description" content="Kedhar's knowledge graph, rewritten in the Blood programming language and running in your browser.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="icon.svg">
+<link rel="canonical" href="https://kedhar-brain.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kedhar-brain.pages.dev/">
+<meta property="og:title" content="Blood Brain">
+<meta property="og:description" content="I rewrote my second brain in a new language called Blood. Ask it something and watch the blood reach the answer.">
+<meta property="og:image" content="https://kedhar-brain.pages.dev/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The words BLOOD BRAIN in red over a halftone brain with red vessels">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/openmono-kinky-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="brain.wasm" as="fetch" crossorigin>
+<link rel="preload" href="brain.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="map.js">
+<link rel="modulepreload" href="shade.js">
+<link rel="modulepreload" href="engine.js">
+<link rel="modulepreload" href="sizes.js">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<svg class="sr" aria-hidden="true"><defs>
+  <filter color-interpolation-filters="sRGB" id="ink" x="-2%" y="-4%" width="104%" height="108%"><feTurbulence type="fractalNoise" baseFrequency=".035 .06" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5" xChannelSelector="R" yChannelSelector="G"/></filter>
+  <filter color-interpolation-filters="sRGB" id="ink-small" x="-6%" y="-20%" width="112%" height="140%"><feTurbulence type="fractalNoise" baseFrequency=".07 .16" numOctaves="2" seed="9"/><feDisplacementMap in="SourceGraphic" scale="4" xChannelSelector="R" yChannelSelector="G"/></filter>
+</defs></svg>
+<canvas id="smoke" aria-hidden="true"></canvas>
+<main>
+  <section class="stage" id="stage" aria-label="Ask the brain">
+    <h1 class="title" id="title" data-audit-overlap-ok><span class="ghost">BLOOD BRAIN</span><span class="level" id="level" aria-hidden="true"><span>BLOOD BRAIN</span></span></h1>
+    <p class="loading" id="loading">Loading the engine. <span id="percent">  0%</span></p>
+    <canvas id="map" aria-hidden="true"></canvas>
+    <div class="callouts" id="callouts"></div>
+
+    <article class="answer" id="answer" tabindex="-1" hidden>
+      <p class="asked" id="asked"></p>
+      <div class="tabs" id="tabs" role="tablist" aria-label="Ways to see the answer">
+        <button type="button" role="tab" id="tab-answer" aria-controls="pane" aria-selected="true">ANSWER</button>
+        <button type="button" role="tab" id="tab-json" aria-controls="pane" aria-selected="false" tabindex="-1">JSON</button>
+        <button type="button" role="tab" id="tab-blood" aria-controls="pane" aria-selected="false" tabindex="-1">BLOOD</button>
+        <i class="tab-ink" id="tab-ink"></i>
+      </div>
+      <div class="pane" id="pane" role="tabpanel" aria-labelledby="tab-answer" tabindex="0"></div>
+    </article>
+    <p class="sr" id="spoken" aria-live="polite"></p>
+
+    <div class="ask" id="ask">
+      <form id="form" data-audit-center="viewport">
+        <label class="sr" for="q">Your question</label>
+        <input id="q" name="q" type="text" autocomplete="off" maxlength="300" placeholder="What is QuantumPDF?">
+        <button type="submit" class="press" id="go"><span>Ask</span></button>
+      </form>
+      <p class="tries" id="tries">
+        <button type="button" class="link">How is this project connected to your portfolio?</button>
+        <button type="button" class="link">What is this project?</button>
+      </p>
+    </div>
+  </section>
+
+  <div class="intro"><i class="drop" id="drop"></i><p class="lede" id="lede" data-audit-gutter data-audit-overlap-ok>I rewrote my <mark>second brain</mark>, a knowledge graph of my projects and skills, in a new language called Blood. Ask it something, or click a point, and watch the blood reach the answer.</p></div>
+
+  <script>
+    // Until page.js arrives, hold on to anything asked.
+    var early = "", say = document.getElementById("form"), box = document.getElementById("q"), tries = document.getElementById("tries"), hold = function (t) { early = box.value = t; document.getElementById("loading").firstChild.data = "Your question is next. " }
+    say.onsubmit = function (e) { e.preventDefault(); hold(box.value.trim() || box.placeholder) }
+    tries.onclick = function (e) { var b = e.target.closest("button"); if (b) hold(b.textContent) }
+  </script>
+
+  <section class="band" id="reads" aria-labelledby="reads-title">
+    <div class="slot"><div class="rail" data-audit-overlap-ok>
+      <h2 id="reads-title">IT READS EVERY WORD</h2>
+      <p>There is no language model here. Blood checks each word against the names in my graph, repairs the spelling, and drops the words that carry nothing.</p>
+    </div></div>
+    <div class="body">
+      <p class="cue"><span>This is the engine's own reading.</span> <button type="button" class="play" id="read-again" disabled>Read it again.</button></p>
+      <div class="deck" id="deck-reads" style="--hold: 400px"></div>
+      <div class="snippet" id="code-spell"></div>
+    </div>
+  </section>
+
+  <section class="band" id="routes" aria-labelledby="routes-title">
+    <div class="slot"><div class="rail" data-audit-overlap-ok>
+      <h2 id="routes-title">THE RAREST LINK WINS</h2>
+      <p>Two projects can share many things. Saying both use TypeScript tells you little, so busy links cost more and the rarest one gets there first.</p>
+    </div></div>
+    <div class="body">
+      <p class="cue"><span>Each bar fills as its route is paid for.</span> <button type="button" class="play" id="route-again" disabled>Run them again.</button></p>
+      <div class="deck" id="deck-routes" style="--hold: 420px"></div>
+      <div class="snippet" id="code-toll"></div>
+    </div>
+  </section>
+
+  <section class="band" id="race" aria-labelledby="race-title">
+    <div class="slot"><div class="rail" data-audit-overlap-ok data-audit-gutter>
+      <h2 id="race-title">SAME RULES, TWICE</h2>
+      <p>The JavaScript engine came first. I ported its rules to Blood, then asked both the same questions. They gave <mark><span data-n="sameAnswer">750</span> of <span data-n="questions">750</span></mark> identical answers.</p>
+    </div></div>
+    <div class="body">
+      <p class="cue"><span>Both engines run in this tab and read the same data.</span> <button type="button" class="play" id="run" disabled>Race them here.</button></p>
+      <div class="bars" id="bars">
+        <div class="bar"><span>Blood</span><span class="track"><i id="tube-blood"></i></span><output id="ms-blood">0 ms</output></div>
+        <div class="bar js"><span>JavaScript</span><span class="track"><i id="tube-js"></i></span><output id="ms-js">0 ms</output></div>
+      </div>
+      <p class="race-note" id="race-note" aria-live="polite">The shorter bar wins.</p>
+      <table>
+        <caption class="sr">Blood and JavaScript engines compared</caption>
+        <thead><tr><th scope="col">Measured on my PC</th><th scope="col" class="red">Blood</th><th scope="col">JavaScript</th></tr></thead>
+        <tbody id="score">
+          <tr><th scope="row">Answered correctly</th><td></td><td></td></tr>
+          <tr><th scope="row">Answered wrongly</th><td></td><td></td></tr>
+          <tr><th scope="row">Said it wasn't sure</th><td></td><td></td></tr>
+          <tr><th scope="row">All 750 questions</th><td></td><td></td></tr>
+          <tr><th scope="row">Typical answer</th><td></td><td></td></tr>
+          <tr><th scope="row">Slowest 5% take at least</th><td></td><td></td></tr>
+          <tr><th scope="row">Engine download, compressed</th><td></td><td></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="band" id="limits" aria-labelledby="limits-title">
+    <div class="slot"><div class="rail" data-audit-overlap-ok>
+      <h2 id="limits-title">TRY TO BREAK IT</h2>
+      <p>It only knows what I recorded. Personal questions are refused, and anything outside the graph should get a plain no. It still gets some wrong.</p>
+    </div></div>
+    <div class="body">
+      <p class="cue"><span>These replies come from the engine as you load the page.</span> <button type="button" class="play" id="own">Ask your own.</button></p>
+      <div class="deck" id="deck-limits" style="--hold: 420px"></div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="notes-title">
+    <div class="slot"><div class="rail" data-audit-overlap-ok><h2 id="notes-title">BEFORE YOU QUOTE IT</h2></div></div>
+    <div class="body notes">
+      <p><strong>My first race was wrong.</strong> Blood looked seven to nine times faster. Nearly all of that was one misplaced check in my JavaScript, so I fixed it, and this race uses the fixed version.</p>
+      <p><strong>Then I held Blood back.</strong> I had built it for the smallest download, and it rebuilt its text patterns on every question. Fixing both took it from about 1.5 times the speed of the JavaScript to about twice, and the download grew by about 85 KB.</p>
+      <p><strong>The questions are old ones.</strong> Matching scores show that the port makes the same choices. They don't show how either engine handles new questions, because the rules were tuned on these.</p>
+      <p><strong>Blood is early.</strong> It's at version 0.0.23, and its authors call it a pre-alpha. Its regular expression package added about 186 KB to the download, so I wrote a small matcher instead.</p>
+      <p><strong>It matches words, not meanings.</strong> There is no language model behind the answers.</p>
+    </div>
+  </section>
+</main>
+<footer>
+  <a class="sign" href="https://kedhar.pages.dev" aria-label="Kedhar's portfolio"><i></i></a>
+  <p data-slop-ok="dots">©2026 <a href="https://kedhar.pages.dev">portfolio</a> · <a href="https://github.com/Kedhareswer/blood-brain">github</a> · <a href="https://blood-lang.org/">blood</a></p>
+</footer>
+</body>
+</html>

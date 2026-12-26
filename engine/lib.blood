@@ -1,0 +1,75 @@
+/// What the page can call. A brain is opened once and stays in memory behind a handle.
+namespace brain
+
+priv fn give(text: str, mut out: [u8]) -> u32 {
+    let b: [u8] = text
+    if b.len() > out.len() { return 0 }
+    for i in 0..b.len() { out[i] = b[i] }
+    b.len().to_u32()
+}
+
+/// Reads brain.json and returns a handle, or 0 when it can't be read.
+@export("bb_open")
+pub fn bb_open(json: [u8]) -> u64 {
+    let data = std.json.decode_bytes<Data>(json) catch { std.json.Bad { .. } => return 0 }
+    std.hot.box_new<Brain>(Brain.new(move data))
+}
+
+@derive(std.Json) pub struct Shape { label: Vec<str>, kind: Vec<str>, parent: Vec<u64>, width: Vec<f32>, size: Vec<f32>, edges: Vec<Vec<u64>> }
+
+/// Names, kinds and edges, as JSON, for drawing.
+@export("bb_shape")
+pub fn bb_shape(h: u64, mut out: [u8]) -> u32 {
+    let text = std.hot.with_box<Brain, str>(h, |b: Brain| -> str {
+        let edges: Vec<Vec<u64>> = []
+        for e in b.net.edges { edges.push([e.a, e.b]) }
+        std.json.encode(Shape { label: b.net.label.clone(), kind: b.net.kind.clone(), parent: b.net.parent.clone(), width: b.net.width.clone(), size: b.net.size.clone(), edges })
+    })
+    give(text, mut out)
+}
+
+/// Moves the layout on by "steps" and writes x, y for every node.
+@export("bb_step")
+pub fn bb_step(h: u64, steps: u32, heat: f32, grabbed: i32, x: f32, y: f32, mut out: [f32]) -> u32 {
+    let at = std.hot.with_box_mut<Brain, Vec<f32>>(h, |mut b: Brain| -> Vec<f32> {
+        for _ in 0..steps { b.net.step(heat, grabbed, x, y) }
+        let at: Vec<f32> = []
+        for i in 0..b.net.px.len() {
+            at.push(b.net.px[i])
+            at.push(b.net.py[i])
+        }
+        at
+    })
+    if at.len() > out.len() { return 0 }
+    for i in 0..at.len() { out[i] = at[i] }
+    at.len().to_u32()
+}
+
+/// Answers a question. "about" is the last thing talked about, as JSON, or empty.
+@export("bb_ask")
+pub fn bb_ask(h: u64, question: [u8], about: [u8], mut out: [u8]) -> u32 {
+    let q = std.text.from_utf8_lossy(question)
+    let last: Option<About> = if about.len() == 0 { .None } else { .Some(std.json.decode_bytes<About>(about) catch { std.json.Bad { .. } => return 0 }) }
+    let text = std.hot.with_box<Brain, str>(h, |b: Brain| -> str { std.json.encode(b.ask(q, last)) })
+    give(text, mut out)
+}
+
+/// The path between two nodes, as an answer.
+@export("bb_path")
+pub fn bb_path(h: u64, from: u32, to: u32, mut out: [u8]) -> u32 {
+    let text = std.hot.with_box<Brain, str>(h, |b: Brain| -> str { std.json.encode(b.path_reply(from.to_u64(), to.to_u64())) })
+    give(text, mut out)
+}
+
+/// How the engine reads each word of a question.
+@export("bb_words")
+pub fn bb_words(h: u64, question: [u8], mut out: [u8]) -> u32 {
+    let q = std.text.from_utf8_lossy(question)
+    give(std.hot.with_box<Brain, str>(h, |b: Brain| -> str { std.json.encode(b.words_of(q)) }), mut out)
+}
+
+/// Every two-step way between two nodes, cheapest first.
+@export("bb_ways")
+pub fn bb_ways(h: u64, from: u32, to: u32, mut out: [u8]) -> u32 {
+    give(std.hot.with_box<Brain, str>(h, |b: Brain| -> str { std.json.encode(b.net.ways(from.to_u64(), to.to_u64())) }), mut out)
+}

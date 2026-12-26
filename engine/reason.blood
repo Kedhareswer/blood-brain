@@ -1,0 +1,154 @@
+/// Questions that need working out from the facts: leaving things out, years, comparing, firsts.
+/// The JavaScript engine has no answer to these.
+namespace brain
+
+const LEAVE_OUT: str = r#"\b(without|except|excluding|but not|not using|not use|dont use|do not use|does not use|doesnt use|no)\b"#
+const THINGS: str = r#"\b(projects?|apps?|built|build|made|make|anything|something|everything|websites?|sites?|tools?|ones?)\b"#
+
+/// Projects that use a skill, or something under it when the skill is a broad one.
+priv fn Brain.with_skill(b: Brain, name: str) -> Vec<u64> {
+    let l = b.users(name)
+    for i in b.wide(name) { if !l.contains(i) { l.push(i) } }
+    l
+}
+/// Where a pattern first matches, counted in words.
+priv fn word_at(src: str, key: str) -> Option<u64> {
+    let .Some(at) = pattern(src).find(key, 0) else { return .None }
+    let n = 0u64
+    let bytes: [u8] = key
+    for i in 0..at.0 { if bytes[i] == ' ' { n += 1 } }
+    .Some(n)
+}
+
+/// "Projects with React but without TypeScript", "What did you build in 2024?"
+priv fn Brain.filtered(b: Brain, q: Asked, found: Vec<Found>, rest: Vec<str>) -> Option<Reply> {
+    let ps = b.data.projects
+    if !b.hit(THINGS, q.key) || b.hit(r#"\b(courses?|workshops?|certificates?|events?|hackathons?|webinars?|jobs?|intern\w*)\b"#, q.key) { return .None }
+    let year = ""
+    if pattern(r#"\b20\d\d\b"#).find(q.key, 0) is .Some(at) { year = q.key[at.0..at.1].clone() }
+    let cut = word_at(LEAVE_OUT, q.key) ?? 999
+    let want: Vec<str> = []
+    let refuse: Vec<str> = []
+    for f in found {
+        for t in f.at {
+            if b.things[t].kind == .Project { return .None }
+            if b.things[t].kind == .Skill {
+                let n = b.things[t].name.clone()
+                if f.i > cut { if !refuse.contains(n) { refuse.push(n) } } else if !want.contains(n) { want.push(n) }
+                break
+            }
+        }
+    }
+    if refuse.is_empty() && year.is_empty() { return .None }
+    // Any other telling word means the question describes something, so leave it to the description search.
+    for w in b.odd(rest) { if w != year && !among(w, "without except excluding but not using use no any else start started finish finished work worked begin began") { return .None } }
+    let online = b.hit(r#"\b(live|online|deployed)\b"#, q.key)
+    let l: Vec<u64> = []
+    for i in 0..ps.len() { if (year.is_empty() || ps[i].from.contains(year)) && (!online || !ps[i].live.is_empty()) { l.push(i) } }
+    for n in want {
+        let have = b.with_skill(n)
+        let next: Vec<u64> = []
+        for i in l { if have.contains(i) { next.push(i) } }
+        l = next
+    }
+    for n in refuse {
+        let have = b.with_skill(n)
+        let next: Vec<u64> = []
+        for i in l { if !have.contains(i) { next.push(i) } }
+        l = next
+    }
+    let what = if want.len() > 0 { " with ${join_and(want)}" } else { "" }
+    let less = if refuse.len() > 0 { "${if want.len() > 0 { " but" } else { "" }} without ${join_and(refuse)}" } else { "" }
+    let when = if year.is_empty() { "" } else { " that I started in $year" }
+    let up = if online { " live" } else { "" }
+    let r = if l.is_empty() {
+        say("graph", "I have no$up project recorded$what$less$when.")
+    } else {
+        list_reply("I have ${l.len()}$up ${if l.len() == 1 { "project" } else { "projects" }}$what$less$when.${tail(l.len())}", b.listed(b.by_fame(l), 8))
+    }
+    .Some(b.done(q, move r, "a filter", 1.0))
+}
+
+/// "Compare X and Y": what both use, and what only one does.
+priv fn Brain.compared(b: Brain, q: Asked, found: Vec<Found>) -> Option<Reply> {
+    if !b.hit(r#"\b(compare|compared|comparison|versus|vs|difference|differences|differ|different|more)\b"#, q.key) { return .None }
+    let p = b.pick(found, .Project)
+    if p.len() == 2 {
+        let x = b.data.projects[b.things[p[0]].at].clone()
+        let y = b.data.projects[b.things[p[1]].at].clone()
+        let both: Vec<str> = []
+        let mine: Vec<str> = []
+        let other: Vec<str> = []
+        for t in x.t { if y.t.contains(t) { both.push(t.clone()) } else { mine.push(t.clone()) } }
+        for t in y.t { if !x.t.contains(t) { other.push(t.clone()) } }
+        let shared = if both.is_empty() { "They share no tools." } else { "Both use ${join_and(first_n(both, 8))}." }
+        let r = say("compare", shared)
+        r.list = [
+            Item { text: "${x.n}: ${high(x.d)}", href: "", ask: "What is ${x.n}?", node: p[0] + 1 }
+            Item { text: "${y.n}: ${high(y.d)}", href: "", ask: "What is ${y.n}?", node: p[1] + 1 }
+        ]
+        if mine.len() > 0 { r.list.push(line("Only ${x.n} uses ${join_and(first_n(mine, 6))}.")) }
+        if other.len() > 0 { r.list.push(line("Only ${y.n} uses ${join_and(first_n(other, 6))}.")) }
+        r.next = ["How is ${x.n} connected to ${y.n}?"]
+        return .Some(b.done(q, move r, "two projects", 1.0))
+    }
+    let s = b.pick(found, .Skill)
+    if s.len() == 2 && p.is_empty() {
+        let x = b.things[s[0]].name.clone()
+        let y = b.things[s[1]].name.clone()
+        let a = b.with_skill(x)
+        let c = b.with_skill(y)
+        let n = 0u64
+        for i in a { if c.contains(i) { n += 1 } }
+        let first = if a.len() == c.len() { "I've used $x and $y equally." } else if a.len() > c.len() { "I've used $x more." } else { "I've used $y more." }
+        let r = say("compare", "$first ${if n == 0 { "None" } else { "$n" }} of my projects ${if n == 1 { "uses" } else { "use" }} both.")
+        r.list = [
+            Item { text: "$x, ${many(a.len(), "project")}", href: "", ask: "Which projects use $x?", node: s[0] + 1 }
+            Item { text: "$y, ${many(c.len(), "project")}", href: "", ask: "Which projects use $y?", node: s[1] + 1 }
+        ]
+        return .Some(b.done(q, move r, "two skills", 1.0))
+    }
+    .None
+}
+
+pub fn Brain.reasoned(b: Brain, q: Asked) -> Option<Reply> {
+    let key = q.key.clone()
+    let (found, rest) = b.spot(q.ws)
+    // "Which of those are live?" straight after an answer about a skill.
+    if q.about is .Some(a) {
+        if a.kind == "skill" && b.pick(found, .Skill).is_empty() && b.pick(found, .Project).is_empty() && b.hit(r#"\b(those|these|them)\b"#, key) {
+            if b.hit(r#"\b(live|online|deployed)\b"#, key) {
+                let l: Vec<u64> = []
+                for i in b.with_skill(a.n) { if !b.data.projects[i].live.is_empty() { l.push(i) } }
+                let r = list_reply("${many(l.len(), "project")} with ${a.n} ${if l.len() == 1 { "has" } else { "have" }} a live link.${tail(l.len())}", b.listed(b.by_fame(l), 8))
+                r.about = about_of("skill", a.n)
+                return .Some(b.done(q, move r, a.n, 1.0))
+            }
+            let r = b.think("${q.question.replace("?", "")} projects ${a.n}", .None)
+            r.fixed = ""
+            return .Some(r)
+        }
+        if a.kind == "job" && b.hit(r#"\b(how long|since when|when did)\b.*\b(there|start|join|it)\b"#, key) {
+            for j in b.data.jobs { if j.o == a.n { return .Some(b.done(q, list_reply("My time at ${a.n}:", b.job_items(a.n)), a.n, 1.0)) } }
+        }
+    }
+    if b.hit(r#"\bhow long\b.*\b(been there|worked there|working there|current (job|role))\b"#, key) {
+        for j in b.data.jobs { if j.z == "now" { return .Some(b.done(q, say("graph", "I've been a ${j.n} at ${j.o} since ${j.a}."), j.o, 1.0)) } }
+    }
+    if b.hit(r#"\b(not|arent|isnt) (you )?(very |so |really )?(good|great|strong) (at|with|in)\b|\bbad at\b|\bnot (your )?strengths?\b|\bweakness\w*|\b(skills?|tools?|languages?|technolog\w*)\b.*\b(dont|do not|cant|cannot|not) (you |he )?(have|know|use)\b"#, key) && found.is_empty() {
+        let r = say("unknown", "My graph only holds what I've used, so it can't list what I haven't. Ask about one skill and I'll say whether it's there.")
+        r.next = ["Do you know Rust?", "Do you know COBOL?", "What are your skills?"]
+        return .Some(b.done(q, move r, "what isn't there", 0.0))
+    }
+    if b.hit(r#"\b(first|oldest|earliest)\b"#, key) && b.hit(r#"\b(project|app|website)\b"#, key) && found.is_empty() && !b.hit(r#"\b(look|see|check|start|open|try|visit|show|read|view|explore|should)\b"#, key) {
+        let l: Vec<u64> = []
+        for i in 0..b.data.projects.len() { if b.data.projects[i].k == "own" && !b.data.projects[i].from.is_empty() { l.push(i) } }
+        l.sort_by { x, y => month_of(b.data.projects[x].from).cmp(month_of(b.data.projects[y].from)) }
+        return .Some(b.done(q, list_reply("The earliest project with a recorded date is ${b.data.projects[l[0]].n}, from ${b.data.projects[l[0]].from}. The first few:", b.dated(l)), "start dates", 1.0))
+    }
+    if b.hit(r#"\b(skills?|technolog\w*|tools?|framework)\b.*\bmost\b"#, key) && found.is_empty() && !b.hit(r#"\b(proud|like|enjoy|love|favou?rite|difficult|hard|useful)\b"#, key) {
+        if b.lists("most used stack", to_set(["stack", "used"])) is .Some(r) { return .Some(b.done(q, r, "a count", 1.0)) }
+    }
+    if b.compared(q, found) is .Some(r) { return .Some(r) }
+    b.filtered(q, found, rest)
+}
